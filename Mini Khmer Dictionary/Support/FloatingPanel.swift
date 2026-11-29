@@ -15,8 +15,12 @@ private final class FloatingCardPanel: NSPanel {
 
 /// Takes the first click even while another app is in front, so a kept-open
 /// panel responds without being clicked twice.
-private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+///
+/// Kept non-generic with an explicit `deinit` to avoid a Swift 6.3 Release
+/// optimizer crash (`EarlyPerfInliner`) on generic `NSHostingView` subclasses.
+private final class FirstMouseHostingView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    deinit {}
 }
 
 /// Shows SwiftUI content in a floating card next to the pointer, and closes
@@ -59,7 +63,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         self.initialHeight = height
         self.maximumHeight = maximumHeight ?? height
         self.accessibilityLabel = accessibilityLabel
-        self.makeContent = { FirstMouseHostingView(rootView: content()) }
+        self.makeContent = { FirstMouseHostingView(rootView: AnyView(content())) }
         super.init()
     }
 

@@ -26,7 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var clipboardPanel = ClipboardPanelController(history: .shared) { [weak self] in
         self?.settingsWindow.show()
     }
-    private let settingsWindow = SettingsWindowController()
+    private lazy var settingsWindow = SettingsWindowController { [weak self] in
+        self?.checkForUpdates()
+    }
+    private let updateWindow = UpdateWindowController()
     private lazy var quickCheck = QuickCheckPanelController(openStore: { [model] in model.openStore() }) { [weak self] text in
         guard let self else { return }
         self.model.mode = .check
@@ -50,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotkeySettings.shared.activate(.clipboard) { [weak self] in self?.clipboardHotKeyPressed(keptOpen: false) }
         HotkeySettings.shared.activate(.clipboardKept) { [weak self] in self?.clipboardHotKeyPressed(keptOpen: true) }
         ClipboardHistory.shared.start()
+        AppUpdater.shared.startAutomaticChecks { [weak self] in
+            self?.updateWindow.show()
+        }
         
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
@@ -465,6 +471,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        let updateTitle = AppUpdater.shared.availableRelease.map { "Update Available (v\($0.version))…" } ?? "Check for Updates…"
+        menu.addItem(withTitle: updateTitle, action: #selector(checkForUpdates), keyEquivalent: "").target = self
         
         let appearance = NSMenuItem(title: "Appearance", action: nil, keyEquivalent: "")
         let themes = NSMenu()
@@ -509,6 +517,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     
     @objc private func openSettings() {
         settingsWindow.show()
+    }
+    
+    @objc private func checkForUpdates() {
+        AppUpdater.shared.checkForUpdates(userInitiated: true)
     }
     
     @objc private func toggleClipboardHistory() {

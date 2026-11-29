@@ -14,7 +14,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     static let identifier = NSUserInterfaceItemIdentifier("settings")
     /// Lets a shortcut recorder stop listening when the window goes away.
     static let willClose = Notification.Name("SettingsWindowWillClose")
+    private let onCheckForUpdates: () -> Void
     private var window: NSWindow?
+
+    init(onCheckForUpdates: @escaping () -> Void = {}) {
+        self.onCheckForUpdates = onCheckForUpdates
+        super.init()
+    }
 
     func show() {
         let window = self.window ?? makeWindow()
@@ -25,7 +31,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let hosting = NSHostingController(rootView: SettingsView(hotkeys: .shared, history: .shared))
+        let hosting = NSHostingController(
+            rootView: SettingsView(
+                hotkeys: .shared,
+                history: .shared,
+                updater: .shared,
+                onCheckForUpdates: onCheckForUpdates
+            )
+        )
         let window = NSWindow(contentViewController: hosting)
         window.title = "Mini Khmer Dictionary Settings"
         window.styleMask = [.titled, .closable]

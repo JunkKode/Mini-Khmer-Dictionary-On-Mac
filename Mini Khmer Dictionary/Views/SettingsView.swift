@@ -6,10 +6,12 @@
 import AppKit
 import SwiftUI
 
-/// Shortcuts and clipboard history options.
+/// Shortcuts, clipboard history, and update options.
 struct SettingsView: View {
     @ObservedObject var hotkeys: HotkeySettings
     @ObservedObject var history: ClipboardHistory
+    @ObservedObject var updater: AppUpdater
+    let onCheckForUpdates: () -> Void
 
     var body: some View {
         Form {
@@ -40,6 +42,15 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Updates") {
+                Toggle("Automatically check for updates", isOn: $updater.automaticallyChecks)
+                LabeledContent("Version \(updater.currentVersion)") {
+                    Button(updateButtonTitle) {
+                        onCheckForUpdates()
+                    }
+                }
+            }
+
             if !SelectionReader.hasPermission {
                 Section("Permission") {
                     LabeledContent("Reading selections and pasting need Accessibility access.") {
@@ -54,6 +65,21 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var updateButtonTitle: String {
+        switch updater.state {
+            case .readyToInstall(let release, _):
+                return "Install v\(release.version)…"
+            case .available(let release):
+                return "Update to v\(release.version)…"
+            case .downloading:
+                return "Downloading…"
+            case .checking:
+                return "Checking…"
+            case .idle, .upToDate, .failed:
+                return "Check for Updates…"
+        }
     }
 }
 
