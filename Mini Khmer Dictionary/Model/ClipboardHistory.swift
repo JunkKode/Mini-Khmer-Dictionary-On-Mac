@@ -7,6 +7,7 @@ import AppKit
 import Combine
 import CryptoKit
 import ImageIO
+import UniformTypeIdentifiers
 
 /// One thing that was copied.
 nonisolated struct ClipboardItem: Identifiable, Codable, Sendable {
@@ -45,6 +46,19 @@ final class ClipboardHistory: ObservableObject {
     private static let enabledKey = "clipboardHistoryEnabled"
     private static let maximumTextLength = 500_000
     private static let maximumImageBytes = 25_000_000
+    /// Uncompressed TIFFs larger than this are stored as PNG to save space
+    /// and stay within `maximumImageBytes`.
+    private static let tiffTranscodeThreshold = 4_000_000
+    /// Compact image formats are preferred over uncompressed TIFF when an app
+    /// places several image representations on the pasteboard.
+    private static let preferredImageTypes: [NSPasteboard.PasteboardType] = [
+        .png,
+        NSPasteboard.PasteboardType(UTType.jpeg.identifier),
+        NSPasteboard.PasteboardType(UTType.heic.identifier),
+        NSPasteboard.PasteboardType(UTType.webP.identifier),
+        NSPasteboard.PasteboardType(UTType.gif.identifier),
+        .tiff,
+    ]
     /// Marked by password managers and similar apps: never recorded.
     private static let ignoredTypes: Set<String> = [
         "org.nspasteboard.ConcealedType",
@@ -132,34 +146,66 @@ final class ClipboardHistory: ObservableObject {
         var image: Data?
 
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        let isFromFinder = source?.bundleIdentifier == "com.apple.finder"
+        let hasRichText = types.contains(.rtf) || types.contains(.rtfd)
+        let rawString = pasteboard.string(forType: .string)
+        let hasMeaningfulText = rawString.map(Self.hasMeaningfulText) ?? false
+
         if !urls.isEmpty {
-            item.kind = .files
-            item.files = urls.map(\.absoluteString)
-            item.text = urls.map(\.lastPathComponent).joined(separator: "\n")
-            item.digest = Self.digest(Data(item.files.joined(separator: "\n").utf8))
-        } else if let string = pasteboard.string(forType: .string),
-                  !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Non-Finder apps (such as Telegram, Messages, Preview) often copy
+            // a single photo as a temporary cache file URL alongside image data
+            // or a caption. Snapshot it as an image so it previews and pastes
+            // reliably even after the app cleans up its cache.
+            if !isFromFinder, urls.count == 1,
+               let extracted = Self.extractImage(from: urls[0])
+                   ?? (Self.isImageFileURL(urls[0]) ? Self.extractImage(from: pasteboard, types: types) : nil) {
+                populateImage(&item, data: extracted.data, type: extracted.type)
+                image = extracted.data
+            } else {
+                item.kind = .files
+                item.files = urls.map(\.absoluteString)
+                item.text = urls.map(\.lastPathComponent).joined(separator: "\n")
+                item.digest = Self.digest(Data(item.files.joined(separator: "\n").utf8))
+            }
+        } else if !hasRichText, let extracted = Self.extractImage(from: pasteboard, types: types) {
+            // Apps like Telegram, Safari, and Chrome put both image data and
+            // plain text (caption, filename, or URL) on the pasteboard. Prefer
+            // the image unless rich text (.rtf/.rtfd) indicates a formatted
+            // document or spreadsheet copy (e.g. Word, Excel, Numbers).
+            populateImage(&item, data: extracted.data, type: extracted.type)
+            image = extracted.data
+        } else if hasMeaningfulText, let string = rawString {
             guard string.count <= Self.maximumTextLength else { return }
             item.text = string
             item.digest = Self.digest(Data(string.utf8))
             rtf = pasteboard.data(forType: .rtf)
             item.hasRichText = rtf != nil
-        } else if let type = [NSPasteboard.PasteboardType.png, .tiff].first(where: types.contains),
-                  let data = pasteboard.data(forType: type), data.count <= Self.maximumImageBytes {
-            item.kind = .image
-            item.imageType = type.rawValue
-            item.digest = Self.digest(data)
-            if let source = CGImageSourceCreateWithData(data as CFData, nil),
-               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
-                item.imageWidth = properties[kCGImagePropertyPixelWidth] as? Int
-                item.imageHeight = properties[kCGImagePropertyPixelHeight] as? Int
-            }
-            item.text = "Image"
-            image = data
+        } else if let extracted = Self.extractImage(from: pasteboard, types: types) {
+            // Attachment-only rich text (e.g. an inline image copied from Notes
+            // where the plain string is empty or just U+FFFC).
+            populateImage(&item, data: extracted.data, type: extracted.type)
+            image = extracted.data
         } else {
             return
         }
         add(item, rtf: rtf, image: image)
+    }
+
+    private func populateImage(_ item: inout ClipboardItem, data: Data, type: String) {
+        item.kind = .image
+        item.imageType = type
+        item.digest = Self.digest(data)
+        if let source = CGImageSourceCreateWithData(data as CFData, nil),
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
+            var width = properties[kCGImagePropertyPixelWidth] as? Int
+            var height = properties[kCGImagePropertyPixelHeight] as? Int
+            if let orientation = properties[kCGImagePropertyOrientation] as? UInt32, (5...8).contains(orientation) {
+                swap(&width, &height)
+            }
+            item.imageWidth = width
+            item.imageHeight = height
+        }
+        item.text = "Image"
     }
 
     private func add(_ new: ClipboardItem, rtf: Data?, image: Data?) {
@@ -247,8 +293,26 @@ final class ClipboardHistory: ObservableObject {
                 }
                 pasteboard.writeObjects([entry])
             case .image:
-                guard let type = item.imageType, let data = try? Data(contentsOf: fileURL(item, "image")) else { return }
-                pasteboard.setData(data, forType: NSPasteboard.PasteboardType(type))
+                guard let type = item.imageType,
+                      let data = try? Data(contentsOf: fileURL(item, "image")) else { return }
+                let storedType = NSPasteboard.PasteboardType(type)
+                let entry = NSPasteboardItem()
+                if storedType == .png {
+                    entry.setData(data, forType: .png)
+                } else if storedType.rawValue == UTType.gif.identifier {
+                    entry.setData(data, forType: storedType)
+                    if let png = Self.pngData(from: data) {
+                        entry.setData(png, forType: .png)
+                    }
+                } else {
+                    // Provide PNG alongside JPEG/HEIC/WebP/TIFF so apps that
+                    // only read public.png on NSPasteboard can still paste it.
+                    if let png = Self.pngData(from: data) {
+                        entry.setData(png, forType: .png)
+                    }
+                    entry.setData(data, forType: storedType)
+                }
+                pasteboard.writeObjects([entry])
             case .files:
                 let urls = item.files.compactMap(URL.init(string:))
                 pasteboard.writeObjects(urls as [NSURL])
@@ -316,6 +380,118 @@ final class ClipboardHistory: ObservableObject {
                 try? data.write(to: url, options: .atomic)
             }
         }
+    }
+
+    // MARK: - Image and text helpers
+
+    private static func hasMeaningfulText(_ string: String) -> Bool {
+        // Inline attachments (e.g. an image copied from Notes or Mail) put only
+        // the Unicode Object Replacement Character U+FFFC in `.string`.
+        let stripped = string.replacingOccurrences(of: "\u{FFFC}", with: "")
+        return !stripped.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private static func isSupportedImageType(_ type: UTType) -> Bool {
+        type.conforms(to: .image)
+            && !type.conforms(to: .icns)
+            && !type.conforms(to: .ico)
+            && !type.conforms(to: .svg)
+    }
+
+    private static func isImageFileURL(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentTypeKey])
+        if values?.isDirectory == true { return false }
+        if let contentType = values?.contentType, isSupportedImageType(contentType) {
+            return true
+        }
+        if !url.pathExtension.isEmpty,
+           let extType = UTType(filenameExtension: url.pathExtension),
+           isSupportedImageType(extType) {
+            return true
+        }
+        return false
+    }
+
+    private static func extractImage(from fileURL: URL) -> (data: Data, type: String)? {
+        guard fileURL.isFileURL else { return nil }
+        let values = try? fileURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+        guard values?.isDirectory != true else { return nil }
+        // Guard against reading huge files (e.g. videos) into memory.
+        if let size = values?.fileSize, size > maximumImageBytes * 4 { return nil }
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
+              CGImageSourceGetCount(source) > 0,
+              let uti = CGImageSourceGetType(source) as String?,
+              let utType = UTType(uti),
+              isSupportedImageType(utType),
+              let data = try? Data(contentsOf: fileURL) else {
+            return nil
+        }
+        return normalizeImage(data: data, type: NSPasteboard.PasteboardType(uti))
+    }
+
+    private static func extractImage(
+        from pasteboard: NSPasteboard,
+        types: [NSPasteboard.PasteboardType]
+    ) -> (data: Data, type: String)? {
+        let candidates = preferredImageTypes.filter(types.contains) + types.filter { type in
+            !preferredImageTypes.contains(type)
+                && UTType(type.rawValue).map(isSupportedImageType) == true
+        }
+        for type in candidates {
+            guard let data = pasteboard.data(forType: type), !data.isEmpty else { continue }
+            if let normalized = normalizeImage(data: data, type: type) {
+                return normalized
+            }
+        }
+        return nil
+    }
+
+    private static func normalizeImage(
+        data: Data,
+        type: NSPasteboard.PasteboardType
+    ) -> (data: Data, type: String)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0 else {
+            return nil
+        }
+        if type == .tiff, data.count > tiffTranscodeThreshold,
+           let png = pngData(from: source), png.count <= maximumImageBytes {
+            return (png, NSPasteboard.PasteboardType.png.rawValue)
+        }
+        guard data.count <= maximumImageBytes else { return nil }
+        return (data, type.rawValue)
+    }
+
+    private static func pngData(from data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return pngData(from: source)
+    }
+
+    private static func pngData(from source: CGImageSource) -> Data? {
+        let cgImage: CGImage?
+        if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let orientation = properties[kCGImagePropertyOrientation] as? UInt32,
+           orientation != 1,
+           let width = properties[kCGImagePropertyPixelWidth] as? Int,
+           let height = properties[kCGImagePropertyPixelHeight] as? Int {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+            ]
+            cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        } else {
+            cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
+        guard let cgImage else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
     }
 
     private static func digest(_ data: Data) -> String {
