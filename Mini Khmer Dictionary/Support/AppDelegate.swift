@@ -488,13 +488,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         
         if #available(macOS 13.0, *) {
+            let status = SMAppService.mainApp.status
+            let title = status == .requiresApproval
+                ? "Start at Login (Approve in Settings…)"
+                : "Start at Login"
             let launchAtLoginItem = NSMenuItem(
-                title: "Start at Login",
+                title: title,
                 action: #selector(toggleLaunchAtLogin),
                 keyEquivalent: ""
             )
             launchAtLoginItem.target = self
-            launchAtLoginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+            switch status {
+                case .enabled: launchAtLoginItem.state = .on
+                case .requiresApproval: launchAtLoginItem.state = .mixed
+                default: launchAtLoginItem.state = .off
+            }
             menu.addItem(launchAtLoginItem)
             
             menu.addItem(.separator())
@@ -586,14 +594,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     
     @available(macOS 13.0, *)
     @objc private func toggleLaunchAtLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
-        } catch {
-            print("Failed to toggle launch at login: \(error)")
+        let service = SMAppService.mainApp
+        switch service.status {
+            case .enabled:
+                do {
+                    try service.unregister()
+                } catch {
+                    showLoginItemAlert(
+                        title: "Couldn't Turn Off Start at Login",
+                        message: "You can remove Mini Khmer Dictionary manually in System Settings › General › Login Items & Extensions.\n\n(\(error.localizedDescription))"
+                    )
+                }
+            case .requiresApproval:
+                SMAppService.openSystemSettingsLoginItems()
+            default:
+                do {
+                    try service.register()
+                } catch {
+                    // After replacing an ad-hoc build, a stale BTM entry can
+                    // block registration until unregistered once.
+                    try? service.unregister()
+                    do {
+                        try service.register()
+                    } catch {
+                        showLoginItemAlert(
+                            title: "Enable Start at Login in System Settings",
+                            message: "macOS blocked automatic registration (this is common after updating an unsigned/ad-hoc build or running outside Applications).\n\nOpen Login Items & Extensions, click “+” under Open at Login, and add Mini Khmer Dictionary from Applications."
+                        )
+                        return
+                    }
+                }
+                if service.status == .requiresApproval {
+                    showLoginItemAlert(
+                        title: "Approve Start at Login",
+                        message: "Allow Mini Khmer Dictionary in System Settings › General › Login Items & Extensions so macOS can launch it when you sign in."
+                    )
+                }
+        }
+    }
+
+    @available(macOS 13.0, *)
+    private func showLoginItemAlert(title: String, message: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "Open Login Items…")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            SMAppService.openSystemSettingsLoginItems()
         }
     }
 }
