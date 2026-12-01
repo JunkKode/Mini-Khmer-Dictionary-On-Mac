@@ -73,6 +73,8 @@ struct SettingsView: View {
                 return "Install v\(release.version)…"
             case .available(let release):
                 return "Update to v\(release.version)…"
+            case .installing:
+                return "Installing…"
             case .downloading:
                 return "Downloading…"
             case .checking:

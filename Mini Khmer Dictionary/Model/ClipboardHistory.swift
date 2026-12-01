@@ -87,8 +87,22 @@ final class ClipboardHistory: ObservableObject {
     private var saveTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, NSImage>()
     private let directory: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("ClipboardHistory", isDirectory: true)
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let destination = base
+            .appendingPathComponent("Mini Khmer Dictionary", isDirectory: true)
+            .appendingPathComponent("ClipboardHistory", isDirectory: true)
+        // One-time migration from the old sandbox container so pinned and
+        // favorite clipboard items are preserved when upgrading.
+        if !fm.fileExists(atPath: destination.path) {
+            let legacy = fm.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Containers/com.kuong.Mini-Khmer-Dictionary/Data/Library/Application Support/ClipboardHistory", isDirectory: true)
+            if fm.fileExists(atPath: legacy.path) {
+                try? fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? fm.copyItem(at: legacy, to: destination)
+            }
+        }
+        return destination
     }()
 
     private init() {}

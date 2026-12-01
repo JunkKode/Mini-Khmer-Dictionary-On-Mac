@@ -44,6 +44,8 @@ struct UpdateView: View {
                 downloadingView(release, received: received, total: total)
             case .readyToInstall(let release, _):
                 readyToInstallView(release)
+            case .installing(let release):
+                installingView(release)
             case .failed(let message):
                 failedView(message)
         }
@@ -184,7 +186,7 @@ struct UpdateView: View {
                     .font(.headline)
             }
 
-            Text("The update has finished downloading. Install Update will open the disk image and quit this app so you can drag Mini Khmer Dictionary into Applications.")
+            Text("The update has finished downloading. Click Install & Relaunch to install version \(release.version) automatically and restart Mini Khmer Dictionary.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -202,13 +204,26 @@ struct UpdateView: View {
                 Button("Later") { onClose() }
                     .keyboardShortcut(.cancelAction)
 
-                Button("Install Update") {
+                Button("Install & Relaunch") {
                     updater.installUpdate()
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
             }
             .padding(.top, 4)
+        }
+    }
+
+    private func installingView(_ release: AppRelease) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Installing Version \(release.version)…")
+                .font(.headline)
+            ProgressView()
+                .progressViewStyle(.linear)
+            Text("Extracting, verifying, and relaunching Mini Khmer Dictionary…")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

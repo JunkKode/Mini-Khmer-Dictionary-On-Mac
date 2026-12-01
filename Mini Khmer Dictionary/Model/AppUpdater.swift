@@ -64,6 +64,7 @@ final class AppUpdater: ObservableObject {
         case available(AppRelease)
         case downloading(AppRelease, receivedBytes: Int64, totalBytes: Int64)
         case readyToInstall(AppRelease, fileURL: URL)
+        case installing(AppRelease)
         case failed(String)
     }
 
@@ -105,7 +106,8 @@ final class AppUpdater: ObservableObject {
         switch state {
             case .available(let release),
                  .downloading(let release, _, _),
-                 .readyToInstall(let release, _):
+                 .readyToInstall(let release, _),
+                 .installing(let release):
                 return release
             case .idle, .checking, .upToDate, .failed:
                 return nil
@@ -114,7 +116,9 @@ final class AppUpdater: ObservableObject {
 
     private var updatesDirectory: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        return caches.appendingPathComponent("Updates", isDirectory: true)
+        return caches
+            .appendingPathComponent("com.kuong.Mini-Khmer-Dictionary", isDirectory: true)
+            .appendingPathComponent("Updates", isDirectory: true)
     }
 
     // MARK: - Checking
@@ -142,6 +146,10 @@ final class AppUpdater: ObservableObject {
     /// finished, it keeps that state instead of restarting.
     func checkForUpdates(userInitiated: Bool) {
         if case .downloading = state {
+            if userInitiated { onNeedsPresentation?() }
+            return
+        }
+        if case .installing = state {
             if userInitiated { onNeedsPresentation?() }
             return
         }
@@ -269,29 +277,259 @@ final class AppUpdater: ObservableObject {
 
     // MARK: - Installing and Skipping
 
-    /// Opens the downloaded `.dmg` installer via macOS DiskImageMounter and
-    /// quits the running app so dragging the new bundle to Applications
-    /// replaces it cleanly.
+    /// Mounts/extracts the downloaded update, strips quarantine attributes,
+    /// verifies the signature, swaps the installed `.app` bundle after this
+    /// process exits, and relaunches the new version automatically.
     func installUpdate() {
-        guard case .readyToInstall(_, let fileURL) = state else { return }
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            state = .failed("The downloaded installer could not be found. Please download it again.")
+        guard case .readyToInstall(let release, let installerURL) = state else { return }
+        guard FileManager.default.fileExists(atPath: installerURL.path) else {
+            state = .failed("The downloaded update file could not be found. Please download it again.")
             return
         }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.open(fileURL, configuration: configuration) { [weak self] _, error in
-            Task { @MainActor [weak self] in
-                if let error {
-                    self?.state = .failed("Could not open the installer: \(error.localizedDescription)")
-                    return
+
+        let targetAppURL = Self.resolveTargetAppURL()
+        let updatesDir = updatesDirectory
+        state = .installing(release)
+
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let stagedAppURL = try await Task.detached(priority: .userInitiated) {
+                    try Self.extractAndVerifyApp(from: installerURL, in: updatesDir)
+                }.value
+
+                let parentPath = targetAppURL.deletingLastPathComponent().path
+                let pid = ProcessInfo.processInfo.processIdentifier
+                if FileManager.default.isWritableFile(atPath: parentPath) {
+                    try Self.launchSelfInstallScript(
+                        pid: pid,
+                        stagedApp: stagedAppURL,
+                        targetApp: targetAppURL,
+                        cleanupDirectory: updatesDir
+                    )
+                } else {
+                    let authorized = try await Task.detached(priority: .userInitiated) {
+                        try Self.launchPrivilegedInstallScript(
+                            pid: pid,
+                            stagedApp: stagedAppURL,
+                            targetApp: targetAppURL,
+                            cleanupDirectory: updatesDir
+                        )
+                    }.value
+                    guard authorized else {
+                        // User cancelled the administrator password prompt.
+                        self.state = .readyToInstall(release, fileURL: installerURL)
+                        return
+                    }
                 }
-                // Give Finder/DiskImageMounter a moment to receive the open event
-                // before quitting this instance.
-                try? await Task.sleep(for: .milliseconds(450))
+
+                try? await Task.sleep(for: .milliseconds(150))
                 NSApp.terminate(nil)
+            } catch {
+                self.state = .failed("Install failed: \(Self.userMessage(for: error))")
             }
         }
+    }
+
+    private static func resolveTargetAppURL() -> URL {
+        let current = Bundle.main.bundleURL
+        if current.pathExtension == "app", !current.path.hasPrefix("/Volumes/") {
+            return current
+        }
+        return URL(fileURLWithPath: "/Applications/Mini Khmer Dictionary.app")
+    }
+
+    private nonisolated static let swapScript = """
+        pid="$1"
+        staged="$2"
+        target="$3"
+        cleanup="$4"
+        backup="${target}.previous"
+
+        i=0
+        while /bin/kill -0 "$pid" 2>/dev/null && [ "$i" -lt 150 ]; do
+            /bin/sleep 0.1
+            i=$((i + 1))
+        done
+
+        /bin/rm -rf "$backup"
+        if [ -d "$target" ]; then
+            /bin/mv "$target" "$backup" || exit 1
+        fi
+        if /bin/mv "$staged" "$target"; then
+            /bin/rm -rf "$backup"
+            /usr/bin/xattr -dr com.apple.quarantine "$target" 2>/dev/null || true
+            /bin/rm -rf "$cleanup"
+            /usr/bin/open -n "$target"
+        else
+            if [ -d "$backup" ]; then
+                /bin/mv "$backup" "$target"
+            fi
+            exit 1
+        fi
+        """
+
+    private nonisolated static func extractAndVerifyApp(from installerURL: URL, in updatesDir: URL) throws -> URL {
+        let fm = FileManager.default
+        let stagingDir = updatesDir.appendingPathComponent("Staging-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+
+        do {
+            let stagedApp: URL
+            switch installerURL.pathExtension.lowercased() {
+                case "dmg":
+                    stagedApp = try extractAppFromDMG(installerURL, stagingDir: stagingDir)
+                case "zip":
+                    stagedApp = try extractAppFromZIP(installerURL, stagingDir: stagingDir)
+                default:
+                    throw UpdateError.unsupportedInstaller
+            }
+
+            // Remove download quarantine so Gatekeeper doesn't block launching
+            // the freshly installed ad-hoc signed update.
+            _ = try? runProcess("/usr/bin/xattr", arguments: ["-dr", "com.apple.quarantine", stagedApp.path])
+
+            // Verify the extracted bundle's signature before replacing the
+            // user's working installation.
+            let verify = try runProcess("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", stagedApp.path])
+            guard verify.status == 0 else {
+                throw UpdateError.corruptInstaller
+            }
+
+            return stagedApp
+        } catch {
+            try? fm.removeItem(at: stagingDir)
+            throw error
+        }
+    }
+
+    private nonisolated static func extractAppFromDMG(_ dmgURL: URL, stagingDir: URL) throws -> URL {
+        let attach = try runProcess(
+            "/usr/bin/hdiutil",
+            arguments: ["attach", dmgURL.path, "-nobrowse", "-readonly", "-plist"]
+        )
+        guard attach.status == 0 else {
+            throw UpdateError.installStepFailed("Could not mount the downloaded disk image.")
+        }
+
+        // hdiutil may print warnings before the XML plist header.
+        let xmlStart = attach.stdout.range(of: Data("<?xml".utf8))?.lowerBound ?? attach.stdout.startIndex
+        let plistData = attach.stdout[xmlStart...]
+        guard let plist = try PropertyListSerialization.propertyList(from: Data(plistData), format: nil) as? [String: Any],
+              let entities = plist["system-entities"] as? [[String: Any]],
+              let mountPoint = entities.compactMap({ $0["mount-point"] as? String }).first else {
+            throw UpdateError.installStepFailed("Could not read the mounted disk image path.")
+        }
+        defer {
+            _ = try? runProcess("/usr/bin/hdiutil", arguments: ["detach", mountPoint, "-force"])
+        }
+
+        let mountURL = URL(fileURLWithPath: mountPoint, isDirectory: true)
+        guard let mountedApp = findAppBundle(in: mountURL) else {
+            throw UpdateError.installStepFailed("No application bundle was found inside the disk image.")
+        }
+
+        let stagedApp = stagingDir.appendingPathComponent(mountedApp.lastPathComponent, isDirectory: true)
+        let copy = try runProcess("/usr/bin/ditto", arguments: [mountedApp.path, stagedApp.path])
+        guard copy.status == 0 else {
+            throw UpdateError.installStepFailed("Could not copy the new app from the disk image.")
+        }
+        return stagedApp
+    }
+
+    private nonisolated static func extractAppFromZIP(_ zipURL: URL, stagingDir: URL) throws -> URL {
+        let unzip = try runProcess("/usr/bin/ditto", arguments: ["-xk", zipURL.path, stagingDir.path])
+        guard unzip.status == 0, let stagedApp = findAppBundle(in: stagingDir) else {
+            throw UpdateError.installStepFailed("Could not extract the downloaded archive.")
+        }
+        return stagedApp
+    }
+
+    private nonisolated static func findAppBundle(in directory: URL) -> URL? {
+        guard let items = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return nil }
+        return items.first { $0.lastPathComponent == "Mini Khmer Dictionary.app" }
+            ?? items.first { $0.pathExtension == "app" }
+    }
+
+    private nonisolated static func launchSelfInstallScript(
+        pid: Int32,
+        stagedApp: URL,
+        targetApp: URL,
+        cleanupDirectory: URL
+    ) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            "-c",
+            swapScript,
+            "mini-khmer-updater",
+            String(pid),
+            stagedApp.path,
+            targetApp.path,
+            cleanupDirectory.path,
+        ]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+    }
+
+    private nonisolated static func launchPrivilegedInstallScript(
+        pid: Int32,
+        stagedApp: URL,
+        targetApp: URL,
+        cleanupDirectory: URL
+    ) throws -> Bool {
+        let scriptURL = cleanupDirectory.appendingPathComponent("install.sh")
+        try ("#!/bin/sh\n" + swapScript + "\n").write(to: scriptURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+
+        let shellEscape: (String) -> String = { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let command = [
+            "/usr/bin/nohup", "/bin/sh",
+            shellEscape(scriptURL.path),
+            String(pid),
+            shellEscape(stagedApp.path),
+            shellEscape(targetApp.path),
+            shellEscape(cleanupDirectory.path),
+            ">/dev/null 2>&1 &",
+        ].joined(separator: " ")
+
+        let appleScriptEscape = command
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let result = try runProcess(
+            "/usr/bin/osascript",
+            arguments: ["-e", "do shell script \"\(appleScriptEscape)\" with administrator privileges"]
+        )
+        if result.status == 0 { return true }
+        let stderr = String(data: result.stderr, encoding: .utf8) ?? ""
+        if stderr.contains("-128") || stderr.localizedCaseInsensitiveContains("User canceled") {
+            return false
+        }
+        throw UpdateError.installStepFailed("Administrator authorization failed.")
+    }
+
+    private nonisolated static func runProcess(
+        _ executablePath: String,
+        arguments: [String]
+    ) throws -> (status: Int32, stdout: Data, stderr: Data) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executablePath)
+        process.arguments = arguments
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+        try process.run()
+        let stdout = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let stderr = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, stdout, stderr)
     }
 
     func revealDownloadedInstaller() {
@@ -421,6 +659,9 @@ private nonisolated enum UpdateError: Error, Sendable {
     case noReleases
     case rateLimited
     case httpStatus(Int)
+    case unsupportedInstaller
+    case corruptInstaller
+    case installStepFailed(String)
 
     var message: String {
         switch self {
@@ -432,6 +673,12 @@ private nonisolated enum UpdateError: Error, Sendable {
                 return "GitHub API rate limit reached. Please try again later."
             case .httpStatus(let code):
                 return "Server returned status code \(code)."
+            case .unsupportedInstaller:
+                return "Unsupported update package format."
+            case .corruptInstaller:
+                return "The downloaded update failed integrity verification."
+            case .installStepFailed(let detail):
+                return detail
         }
     }
 }

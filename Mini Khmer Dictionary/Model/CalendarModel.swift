@@ -98,7 +98,10 @@ final class CalendarModel: ObservableObject {
     
     private var cacheURL: URL? {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        return support.appendingPathComponent("Holidays", isDirectory: true).appendingPathComponent("google-kh.ics")
+        return support
+            .appendingPathComponent("Mini Khmer Dictionary", isDirectory: true)
+            .appendingPathComponent("Holidays", isDirectory: true)
+            .appendingPathComponent("google-kh.ics")
     }
     
     private func loadCache() {
