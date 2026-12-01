@@ -8,6 +8,7 @@ import Carbon
 import CoreSpotlight
 import ServiceManagement
 import SwiftUI
+import WidgetKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = DictionaryModel()
@@ -30,6 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.checkForUpdates()
     }
     private let updateWindow = UpdateWindowController()
+    private lazy var calendarWindow = CalendarWindowController(calendar: calendar, calculator: calculator)
+    private var didFinishLaunching = false
+    private var pendingOpenURL: URL?
     private lazy var quickCheck = QuickCheckPanelController(openStore: { [model] in model.openStore() }) { [weak self] text in
         guard let self else { return }
         self.model.mode = .check
@@ -56,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppUpdater.shared.startAutomaticChecks { [weak self] in
             self?.updateWindow.show()
         }
+        WidgetCenter.shared.reloadAllTimelines()
+        didFinishLaunching = true
+        if let pendingOpenURL {
+            self.pendingOpenURL = nil
+            handleDeepLink(pendingOpenURL)
+        }
         
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
@@ -71,7 +81,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
     
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first else { return }
+        if didFinishLaunching {
+            handleDeepLink(url)
+        } else {
+            pendingOpenURL = url
+        }
+    }
+
+    private func handleDeepLink(_ url: URL) {
+        guard url.scheme?.lowercased() == "minikhmerdict" else { return }
+        if url.host?.lowercased() == "calendar" {
+            let day = parseCalendarDay(from: url)
+            hidePopover()
+            calendarWindow.show(selecting: day)
+        }
+    }
+
+    private func parseCalendarDay(from url: URL) -> CalendarDay? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let raw = components.queryItems?.first(where: { $0.name == "date" })?.value else {
+            return nil
+        }
+        let parts = raw.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else {
+            return nil
+        }
+        return CalendarDay(year: parts[0], month: parts[1], day: parts[2])
+    }
+
     func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([NSUserActivityRestoring]) -> Void) -> Bool {
+        if userActivity.activityType == "KhmerCalendar" || userActivity.activityType == "KhmerDate" {
+            hidePopover()
+            calendarWindow.show()
+            return true
+        }
         if userActivity.activityType == CSSearchableItemActionType {
             if let uniqueIdentifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
                 if uniqueIdentifier.hasPrefix("khmer-dict-") {
@@ -450,6 +495,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             action: #selector(calculatorFromMenu),
             keyEquivalent: ""
         ).target = self
+        menu.addItem(
+            withTitle: "Khmer Calendar…",
+            action: #selector(openFullCalendar),
+            keyEquivalent: ""
+        ).target = self
         if !SelectionReader.hasPermission {
             menu.addItem(
                 withTitle: "Allow \(HotkeySettings.shared.display(for: .lookUp) ?? "the Shortcut") to Look Up Selected Text…",
@@ -558,6 +608,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func calculatorFromMenu() {
         model.mode = .calculate
         showPopover()
+    }
+    
+    @objc private func openFullCalendar() {
+        hidePopover()
+        calendarWindow.show()
     }
     
     // MARK: - Services

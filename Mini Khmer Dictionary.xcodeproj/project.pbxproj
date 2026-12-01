@@ -83,6 +83,7 @@
 		AB1E00000000000051EC7021 /* AppUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7021 /* AppUpdater.swift */; };
 		AB1E00000000000051EC7022 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7022 /* UpdateView.swift */; };
 		AB1E00000000000051EC7023 /* UpdateWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7023 /* UpdateWindow.swift */; };
+		AB1E00000000000051EC7024 /* CalendarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7024 /* CalendarWindow.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -188,6 +189,7 @@
 		AB1D00000000000051EC7021 /* AppUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdater.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7022 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7023 /* UpdateWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateWindow.swift; sourceTree = "<group>"; };
+		AB1D00000000000051EC7024 /* CalendarWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarWindow.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -331,6 +333,7 @@
 				04E0E10C30AC331F005E59E6 /* AppDelegate.swift */,
 				AB1D00000000000051EC7020 /* QuickCheckPanel.swift */,
 				AB1D00000000000051EC7023 /* UpdateWindow.swift */,
+				AB1D00000000000051EC7024 /* CalendarWindow.swift */,
 				AB1D00000000000051EC7016 /* SettingsWindow.swift */,
 				AB1D00000000000051EC7014 /* Hotkeys.swift */,
 				AB1D00000000000051EC700D /* ClipboardPanel.swift */,
@@ -548,6 +551,7 @@
 				04E0E14930AC331F005E59E6 /* AppDelegate.swift in Sources */,
 				AB1E00000000000051EC7020 /* QuickCheckPanel.swift in Sources */,
 				AB1E00000000000051EC7023 /* UpdateWindow.swift in Sources */,
+				AB1E00000000000051EC7024 /* CalendarWindow.swift in Sources */,
 				AB1E00000000000051EC7016 /* SettingsWindow.swift in Sources */,
 				AB1E00000000000051EC7014 /* Hotkeys.swift in Sources */,
 				AB1E00000000000051EC700D /* ClipboardPanel.swift in Sources */,

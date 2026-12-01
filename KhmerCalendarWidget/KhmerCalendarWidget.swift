@@ -80,16 +80,19 @@ struct KhmerCalendarWidgetView: View {
     private var holidaysToday: [KhmerHoliday] { KhmerHolidays.holidays(on: day).filter(\.isPublic) }
 
     var body: some View {
-        switch family {
-        case .systemMedium:
-            HStack(alignment: .top, spacing: 14) {
+        Group {
+            switch family {
+            case .systemMedium:
+                HStack(alignment: .top, spacing: 14) {
+                    today
+                    Divider()
+                    upcoming
+                }
+            default:
                 today
-                Divider()
-                upcoming
             }
-        default:
-            today
         }
+        .widgetURL(WidgetDeepLink.calendarURL())
     }
 
     private var today: some View {
@@ -135,14 +138,17 @@ struct KhmerCalendarWidgetView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             ForEach(Array(KhmerHolidays.upcoming(from: day.adding(days: 1), count: 3).enumerated()), id: \.offset) { _, item in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.holiday.khmerName)
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(1)
-                    Text("\(KhmerDateText.weekday(of: item.day.date())) \(KhmerDateText.digits(String(item.day.day))) \(KhmerDateText.months[item.day.month - 1]) · \(daysUntil(item.day))")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                Link(destination: WidgetDeepLink.calendarURL(for: item.day)) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.holiday.khmerName)
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                        Text("\(KhmerDateText.weekday(of: item.day.date())) \(KhmerDateText.digits(String(item.day.day))) \(KhmerDateText.months[item.day.month - 1]) · \(daysUntil(item.day))")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Spacer(minLength: 0)
@@ -192,7 +198,13 @@ struct KhmerMonthWidgetView: View {
                 ForEach(0..<weeks, id: \.self) { week in
                     HStack(spacing: 0) {
                         ForEach(days[(week * 7)..<(week * 7 + 7)]) { square in
-                            dayCell(square)
+                            if family == .systemSmall {
+                                dayCell(square)
+                            } else {
+                                Link(destination: WidgetDeepLink.calendarURL(for: square.day)) {
+                                    dayCell(square)
+                                }
+                            }
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -200,6 +212,7 @@ struct KhmerMonthWidgetView: View {
             }
             .padding(.top, 2)
         }
+        .widgetURL(WidgetDeepLink.calendarURL())
     }
 
     private func dayCell(_ square: KhmerMonthDay) -> some View {
@@ -237,6 +250,17 @@ struct KhmerMonthWidgetView: View {
         case .observance: .blue
         case .plain: isToday ? .accentColor : .primary
         }
+    }
+}
+
+/// URLs opened in the main app when the user clicks the widget or a day/holiday.
+private enum WidgetDeepLink {
+    static func calendarURL(for day: CalendarDay? = nil) -> URL {
+        guard let day else {
+            return URL(string: "minikhmerdict://calendar")!
+        }
+        let dateString = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+        return URL(string: "minikhmerdict://calendar?date=\(dateString)")!
     }
 }
 

@@ -13,6 +13,7 @@ import SwiftUI
 struct CalendarView: View {
     @ObservedObject var model: CalendarModel
     let onCopy: (String) -> Void
+    var isStandalone = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selection
@@ -30,14 +31,24 @@ struct CalendarView: View {
                         .padding(.top, 10)
                         .padding(.bottom, 8)
                     selectedDayBar
-                    Spacer(minLength: 0)
+                    if !isStandalone {
+                        Spacer(minLength: 0)
+                    }
                 }
-                .frame(width: 380)
+                .frame(
+                    minWidth: 380,
+                    maxWidth: isStandalone ? .infinity : 380,
+                    maxHeight: isStandalone ? .infinity : nil
+                )
 
                 Divider()
 
                 eventList(model.monthEvents)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(
+                        minWidth: isStandalone ? 270 : nil,
+                        maxWidth: isStandalone ? 360 : .infinity,
+                        maxHeight: .infinity
+                    )
             }
         }
         .task { await model.refreshIfNeeded() }
@@ -203,7 +214,11 @@ struct CalendarView: View {
             }
         }
         .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: height,
+            maxHeight: isStandalone ? .infinity : height
+        )
         .opacity(square.isInMonth ? 1 : 0.35)
         .background {
             ZStack {
