@@ -359,6 +359,11 @@ final class AppUpdater: ObservableObject {
         if /bin/mv "$staged" "$target"; then
             /bin/rm -rf "$backup"
             /usr/bin/xattr -dr com.apple.quarantine "$target" 2>/dev/null || true
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f -R -trusted "$target" 2>/dev/null || true
+            if [ -d "$target/Contents/PlugIns/KhmerCalendarWidget.appex" ]; then
+                /usr/bin/pluginkit -a "$target/Contents/PlugIns/KhmerCalendarWidget.appex" 2>/dev/null || true
+            fi
+            /usr/bin/killall KhmerCalendarWidget 2>/dev/null || true
             /bin/rm -rf "$cleanup"
             /usr/bin/open -n "$target"
         else
