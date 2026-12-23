@@ -240,7 +240,7 @@ final class AppUpdater: ObservableObject {
                             if (error as NSError).code == NSURLErrorCancelled {
                                 self.state = .available(release)
                             } else {
-                                self.state = .failed("Download failed: \(error.localizedDescription)")
+                                self.state = .failed(localized(km: "ការទាញយកបរាជ័យ៖ \(error.localizedDescription)", en: "Download failed: \(error.localizedDescription)"))
                             }
                     }
                 }
@@ -283,7 +283,7 @@ final class AppUpdater: ObservableObject {
     func installUpdate() {
         guard case .readyToInstall(let release, let installerURL) = state else { return }
         guard FileManager.default.fileExists(atPath: installerURL.path) else {
-            state = .failed("The downloaded update file could not be found. Please download it again.")
+            state = .failed(localized(km: "រកមិនឃើញឯកសារបច្ចុប្បន្នភាពដែលបានទាញយកទេ។ សូមទាញយកម្តងទៀត។", en: "The downloaded update file could not be found. Please download it again."))
             return
         }
 
@@ -326,7 +326,7 @@ final class AppUpdater: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(150))
                 NSApp.terminate(nil)
             } catch {
-                self.state = .failed("Install failed: \(Self.userMessage(for: error))")
+                self.state = .failed(localized(km: "ការដំឡើងបរាជ័យ៖ \(Self.userMessage(for: error))", en: "Install failed: \(Self.userMessage(for: error))"))
             }
         }
     }
@@ -414,7 +414,7 @@ final class AppUpdater: ObservableObject {
             arguments: ["attach", dmgURL.path, "-nobrowse", "-readonly", "-plist"]
         )
         guard attach.status == 0 else {
-            throw UpdateError.installStepFailed("Could not mount the downloaded disk image.")
+            throw UpdateError.installStepFailed(localized(km: "មិនអាចភ្ជាប់ឯកសារ DMG ដែលបានទាញយកបានទេ។", en: "Could not mount the downloaded disk image."))
         }
 
         // hdiutil may print warnings before the XML plist header.
@@ -423,7 +423,7 @@ final class AppUpdater: ObservableObject {
         guard let plist = try PropertyListSerialization.propertyList(from: Data(plistData), format: nil) as? [String: Any],
               let entities = plist["system-entities"] as? [[String: Any]],
               let mountPoint = entities.compactMap({ $0["mount-point"] as? String }).first else {
-            throw UpdateError.installStepFailed("Could not read the mounted disk image path.")
+            throw UpdateError.installStepFailed(localized(km: "មិនអាចអានផ្លូវរបស់ឯកសារ DMG ដែលបានភ្ជាប់បានទេ។", en: "Could not read the mounted disk image path."))
         }
         defer {
             _ = try? runProcess("/usr/bin/hdiutil", arguments: ["detach", mountPoint, "-force"])
@@ -431,13 +431,13 @@ final class AppUpdater: ObservableObject {
 
         let mountURL = URL(fileURLWithPath: mountPoint, isDirectory: true)
         guard let mountedApp = findAppBundle(in: mountURL) else {
-            throw UpdateError.installStepFailed("No application bundle was found inside the disk image.")
+            throw UpdateError.installStepFailed(localized(km: "រកមិនឃើញកម្មវិធីនៅក្នុងឯកសារ DMG ទេ។", en: "No application bundle was found inside the disk image."))
         }
 
         let stagedApp = stagingDir.appendingPathComponent(mountedApp.lastPathComponent, isDirectory: true)
         let copy = try runProcess("/usr/bin/ditto", arguments: [mountedApp.path, stagedApp.path])
         guard copy.status == 0 else {
-            throw UpdateError.installStepFailed("Could not copy the new app from the disk image.")
+            throw UpdateError.installStepFailed(localized(km: "មិនអាចចម្លងកម្មវិធីថ្មីចេញពីឯកសារ DMG បានទេ។", en: "Could not copy the new app from the disk image."))
         }
         return stagedApp
     }
@@ -445,7 +445,7 @@ final class AppUpdater: ObservableObject {
     private nonisolated static func extractAppFromZIP(_ zipURL: URL, stagingDir: URL) throws -> URL {
         let unzip = try runProcess("/usr/bin/ditto", arguments: ["-xk", zipURL.path, stagingDir.path])
         guard unzip.status == 0, let stagedApp = findAppBundle(in: stagingDir) else {
-            throw UpdateError.installStepFailed("Could not extract the downloaded archive.")
+            throw UpdateError.installStepFailed(localized(km: "មិនអាចស្រង់ឯកសារបង្ហាប់ដែលបានទាញយកបានទេ។", en: "Could not extract the downloaded archive."))
         }
         return stagedApp
     }
@@ -516,7 +516,7 @@ final class AppUpdater: ObservableObject {
         if stderr.contains("-128") || stderr.localizedCaseInsensitiveContains("User canceled") {
             return false
         }
-        throw UpdateError.installStepFailed("Administrator authorization failed.")
+        throw UpdateError.installStepFailed(localized(km: "ការអនុញ្ញាតពីអ្នកគ្រប់គ្រងប្រព័ន្ធបរាជ័យ។", en: "Administrator authorization failed."))
     }
 
     private nonisolated static func runProcess(
@@ -618,9 +618,9 @@ final class AppUpdater: ObservableObject {
         if let urlError = error as? URLError {
             switch urlError.code {
                 case .notConnectedToInternet, .networkConnectionLost:
-                    return "No internet connection. Please connect to the internet and try again."
+                    return localized(km: "គ្មានការតភ្ជាប់អ៊ីនធឺណិតទេ។ សូមភ្ជាប់អ៊ីនធឺណិត រួចព្យាយាមម្តងទៀត។", en: "No internet connection. Please connect to the internet and try again.")
                 case .timedOut:
-                    return "The request timed out. Please try again."
+                    return localized(km: "ការតភ្ជាប់អស់ពេល។ សូមព្យាយាមម្តងទៀត។", en: "The request timed out. Please try again.")
                 default:
                     return urlError.localizedDescription
             }
@@ -671,17 +671,17 @@ private nonisolated enum UpdateError: Error, Sendable {
     var message: String {
         switch self {
             case .invalidResponse:
-                return "Received an unexpected response from GitHub."
+                return localized(km: "ទទួលបានការឆ្លើយតបមិនត្រឹមត្រូវពី GitHub។", en: "Received an unexpected response from GitHub.")
             case .noReleases:
-                return "No published releases were found yet."
+                return localized(km: "មិនទាន់មានកំណែផ្សាយនៅឡើយទេ។", en: "No published releases were found yet.")
             case .rateLimited:
-                return "GitHub API rate limit reached. Please try again later."
+                return localized(km: "ដល់ដែនកំណត់ GitHub API ហើយ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ។", en: "GitHub API rate limit reached. Please try again later.")
             case .httpStatus(let code):
-                return "Server returned status code \(code)."
+                return localized(km: "ម៉ាស៊ីនមេបានត្រឡប់លេខកូដស្ថានភាព \(code)។", en: "Server returned status code \(code).")
             case .unsupportedInstaller:
-                return "Unsupported update package format."
+                return localized(km: "ទម្រង់កញ្ចប់បច្ចុប្បន្នភាពមិនត្រូវបានគាំទ្រទេ។", en: "Unsupported update package format.")
             case .corruptInstaller:
-                return "The downloaded update failed integrity verification."
+                return localized(km: "ការផ្ទៀងផ្ទាត់សុវត្ថិភាពបច្ចុប្បន្នភាពបរាជ័យ។", en: "The downloaded update failed integrity verification.")
             case .installStepFailed(let detail):
                 return detail
         }

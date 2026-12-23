@@ -46,9 +46,9 @@ struct ResizeHandle: View {
                     )
             }
             .accessibilityElement()
-            .accessibilityLabel("Resize the word list")
-            .accessibilityValue("\(Int(width)) points wide")
-            .accessibilityHint("Double-tap and drag, or use the arrow keys")
+            .accessibilityLabel(localized(km: "ប្តូរទំហំបញ្ជីពាក្យ", en: "Resize the word list"))
+            .accessibilityValue(localized(km: "ទទឹង \(Int(width)) ភីកសែល", en: "\(Int(width)) points wide"))
+            .accessibilityHint(localized(km: "ចុចពីរដងហើយអូស ឬប្រើគ្រាប់ចុចព្រួញ", en: "Double-tap and drag, or use the arrow keys"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment:

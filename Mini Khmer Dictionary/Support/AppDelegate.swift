@@ -56,7 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotkeySettings.shared.activate(.checkSelection) { [weak self] in self?.checkSelectionPressed() }
         HotkeySettings.shared.activate(.clipboard) { [weak self] in self?.clipboardHotKeyPressed(keptOpen: false) }
         HotkeySettings.shared.activate(.clipboardKept) { [weak self] in self?.clipboardHotKeyPressed(keptOpen: true) }
+        HotkeySettings.shared.activate(.pickColor) { [weak self] in self?.pickColor() }
         ClipboardHistory.shared.start()
+        restoreLoginItemIfNeeded()
         AppUpdater.shared.startAutomaticChecks { [weak self] in
             self?.updateWindow.show()
         }
@@ -151,13 +153,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        popover.contentSize = NSSize(width: 380, height: 520)
-        popover.contentViewController = NSHostingController(
+        // The popover must know its real size before it's shown: macOS keeps
+        // it on screen using this size, and content that grows it afterwards
+        // spills past the edge of the screen.
+        popover.contentSize = PopoverRootView.size
+        let host = NSHostingController(
             rootView: PopoverRootView(dictionary: model, checker: checker, calculator: calculator, calendar: calendar)
                 .environment(\.dismissPopover, DismissPopoverAction { [weak self] in
                     self?.hidePopover()
                 })
+                .appLocalized()
         )
+        host.sizingOptions = []
+        popover.contentViewController = host
     }
     
     private func configureStatusItem() {
@@ -179,11 +187,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             
-            button.setAccessibilityLabel("Mini Khmer Dictionary")
-            button.toolTip = "Mini Khmer Dictionary"
+            button.setAccessibilityLabel(localized("app.name"))
+            button.toolTip = localized("app.name")
         }
         
         statusItem = item
+        NotificationCenter.default.addObserver(forName: AppLanguage.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let title = localized("app.name")
+                self?.statusItem?.button?.setAccessibilityLabel(title)
+                self?.statusItem?.button?.toolTip = title
+            }
+        }
     }
     
     private func prepareMenuBarIcon(from source: NSImage) -> NSImage {
@@ -252,6 +267,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// closes.
     /// ⇧⌘X opens it kept open, for pasting several items. The same shortcut
     /// again closes it; the other one switches the popup to its mode.
+    /// ⇧⌘C: picks a color anywhere on screen and copies its hex code.
+    @objc private func pickColor() {
+        if popover.isShown { hidePopover() }
+        quickLookup.close()
+        quickCheck.close()
+        if !clipboardPanel.isKeptOpen { clipboardPanel.close() }
+        ScreenColorPicker.pick()
+    }
+    
     private func clipboardHotKeyPressed(keptOpen: Bool) {
         quickCheck.close()
         if clipboardPanel.isShown, ClipboardHistory.shared.keepsPopupOpen == keptOpen {
@@ -418,9 +442,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 break
         }
         
-        // Arrows move the day in the Calendar; Escape closes.
+        // Arrows move the day in the Calendar; Escape clears the leave being
+        // planned, then closes.
         if model.mode == .calendar {
-            if event.keyCode == 53 { hidePopover(); return true }
+            if event.keyCode == 53 {
+                if !calendar.handleEscape() { hidePopover() }
+                return true
+            }
             return calendar.handleKeyDown(event)
         }
         
@@ -481,28 +509,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         let menu = NSMenu()
         menu.addItem(
-            withTitle: "Open Mini Khmer Dictionary",
+            withTitle: localized("menu.open_dictionary"),
             action: #selector(openFromMenu),
             keyEquivalent: ""
         ).target = self
         menu.addItem(
-            withTitle: "Check Spelling…",
+            withTitle: localized("menu.check_spelling"),
             action: #selector(checkSpellingFromMenu),
             keyEquivalent: ""
         ).target = self
         menu.addItem(
-            withTitle: "Calculator…",
+            withTitle: localized("menu.calculator"),
             action: #selector(calculatorFromMenu),
             keyEquivalent: ""
         ).target = self
         menu.addItem(
-            withTitle: "Khmer Calendar…",
+            withTitle: localized("menu.khmer_calendar"),
             action: #selector(openFullCalendar),
             keyEquivalent: ""
         ).target = self
         if !SelectionReader.hasPermission {
+            let shortcut = HotkeySettings.shared.display(for: .lookUp) ?? localized("menu.the_shortcut")
             menu.addItem(
-                withTitle: "Allow \(HotkeySettings.shared.display(for: .lookUp) ?? "the Shortcut") to Look Up Selected Text…",
+                withTitle: localized("menu.allow_shortcut_format", shortcut),
                 action: #selector(allowSelectionLookUp),
                 keyEquivalent: ""
             ).target = self
@@ -510,21 +539,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         
         let history = ClipboardHistory.shared
-        let historyItem = NSMenuItem(title: HotkeySettings.shared.display(for: .clipboard).map { "Clipboard History (\($0))" } ?? "Clipboard History", action: #selector(toggleClipboardHistory), keyEquivalent: "")
+        let historyTitle = HotkeySettings.shared.display(for: .clipboard)
+            .map { localized("menu.clipboard_history_format", $0) }
+            ?? localized("menu.clipboard_history")
+        let historyItem = NSMenuItem(title: historyTitle, action: #selector(toggleClipboardHistory), keyEquivalent: "")
         historyItem.target = self
         historyItem.state = history.isEnabled ? .on : .off
         menu.addItem(historyItem)
-        let clearItem = NSMenuItem(title: "Clear Clipboard History", action: #selector(clearClipboardHistory), keyEquivalent: "")
+        let clearItem = NSMenuItem(title: localized("menu.clear_clipboard_history"), action: #selector(clearClipboardHistory), keyEquivalent: "")
         clearItem.target = self
         clearItem.isEnabled = !history.items.isEmpty
         menu.addItem(clearItem)
+        let pickTitle = HotkeySettings.shared.display(for: .pickColor)
+            .map { localized("menu.pick_color_format", $0) }
+            ?? localized("menu.pick_color")
+        let pickItem = NSMenuItem(title: pickTitle, action: #selector(pickColor), keyEquivalent: "")
+        pickItem.target = self
+        menu.addItem(pickItem)
         menu.addItem(.separator())
         
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        let updateTitle = AppUpdater.shared.availableRelease.map { "Update Available (v\($0.version))…" } ?? "Check for Updates…"
+        menu.addItem(withTitle: localized("menu.settings"), action: #selector(openSettings), keyEquivalent: ",").target = self
+        let updateTitle = AppUpdater.shared.availableRelease
+            .map { localized("menu.update_available_format", $0.version) }
+            ?? localized("menu.check_for_updates")
         menu.addItem(withTitle: updateTitle, action: #selector(checkForUpdates), keyEquivalent: "").target = self
         
-        let appearance = NSMenuItem(title: "Appearance", action: nil, keyEquivalent: "")
+        let appearance = NSMenuItem(title: localized("menu.appearance"), action: nil, keyEquivalent: "")
         let themes = NSMenu()
         for theme in AppTheme.allCases {
             let item = NSMenuItem(title: theme.title, action: #selector(chooseTheme(_:)), keyEquivalent: "")
@@ -535,13 +575,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         appearance.submenu = themes
         menu.addItem(appearance)
+
+        let languageMenuItem = NSMenuItem(title: localized("menu.language"), action: nil, keyEquivalent: "")
+        let languages = NSMenu()
+        for language in AppLanguage.allCases {
+            let item = NSMenuItem(title: language.displayName, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = language.rawValue
+            item.state = language == AppLanguage.current ? .on : .off
+            languages.addItem(item)
+        }
+        languageMenuItem.submenu = languages
+        menu.addItem(languageMenuItem)
         menu.addItem(.separator())
         
         if #available(macOS 13.0, *) {
             let status = SMAppService.mainApp.status
             let title = status == .requiresApproval
-                ? "Start at Login (Approve in Settings…)"
-                : "Start at Login"
+                ? localized("menu.start_at_login_approve")
+                : localized("menu.start_at_login")
             let launchAtLoginItem = NSMenuItem(
                 title: title,
                 action: #selector(toggleLaunchAtLogin),
@@ -558,7 +610,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(.separator())
         }
         menu.addItem(
-            withTitle: "Quit Mini Khmer Dictionary",
+            withTitle: localized("menu.quit"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -571,6 +623,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func chooseTheme(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String, let theme = AppTheme(rawValue: name) else { return }
         AppTheme.choose(theme)
+    }
+
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String, let language = AppLanguage(rawValue: code) else { return }
+        AppLanguage.choose(language)
     }
     
     @objc private func openSettings() {
@@ -624,7 +681,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         error: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
         guard let text = pasteboard.string(forType: .string), !text.isEmpty else {
-            error.pointee = "No text was selected." as NSString
+            error.pointee = localized(km: "មិនមានអត្ថបទត្រូវបានជ្រើសទេ។", en: "No text was selected.") as NSString
             return
         }
         model.mode = .check
@@ -640,24 +697,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         guard let text = pasteboard.string(forType: .string)?
             .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
-            error.pointee = "No text was selected." as NSString
+            error.pointee = localized(km: "មិនមានអត្ថបទត្រូវបានជ្រើសទេ។", en: "No text was selected.") as NSString
             return
         }
         model.lookUp(text)
         showPopover()
     }
     
+    /// Whether the user turned Start at Login on. Kept apart from macOS's
+    /// own record, which an update can lose: the updater moves the old app
+    /// aside before putting the new one in place, and the login item may go
+    /// with the old copy.
+    private static let startAtLoginKey = "startAtLoginWanted"
+    
+    /// Puts the login item back after an update lost it. Builds from before
+    /// this setting existed count as wanting it when macOS still has it on.
+    private func restoreLoginItemIfNeeded() {
+        let service = SMAppService.mainApp
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.startAtLoginKey) == nil {
+            defaults.set(service.status == .enabled, forKey: Self.startAtLoginKey)
+            return
+        }
+        guard defaults.bool(forKey: Self.startAtLoginKey) else { return }
+        switch service.status {
+            case .enabled, .requiresApproval:
+                return
+            default:
+                // Registering again points macOS at this copy of the app.
+                try? service.unregister()
+                try? service.register()
+        }
+    }
+    
     @available(macOS 13.0, *)
     @objc private func toggleLaunchAtLogin() {
         let service = SMAppService.mainApp
+        defer { UserDefaults.standard.set(service.status != .notRegistered && service.status != .notFound, forKey: Self.startAtLoginKey) }
         switch service.status {
             case .enabled:
                 do {
                     try service.unregister()
                 } catch {
                     showLoginItemAlert(
-                        title: "Couldn't Turn Off Start at Login",
-                        message: "You can remove Mini Khmer Dictionary manually in System Settings › General › Login Items & Extensions.\n\n(\(error.localizedDescription))"
+                        title: localized(km: "មិនអាចបិទការបើកពេលចូលប្រព័ន្ធបានទេ", en: "Couldn't Turn Off Start at Login"),
+                        message: localized(km: "អ្នកអាចដកវចនានុក្រមខ្មែរខ្នាតតូចចេញដោយដៃក្នុង System Settings › General › Login Items & Extensions។\n\n(\(error.localizedDescription))", en: "You can remove Mini Khmer Dictionary manually in System Settings › General › Login Items & Extensions.\n\n(\(error.localizedDescription))")
                     )
                 }
             case .requiresApproval:
@@ -673,16 +757,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         try service.register()
                     } catch {
                         showLoginItemAlert(
-                            title: "Enable Start at Login in System Settings",
-                            message: "macOS blocked automatic registration (this is common after updating an unsigned/ad-hoc build or running outside Applications).\n\nOpen Login Items & Extensions, click “+” under Open at Login, and add Mini Khmer Dictionary from Applications."
+                            title: localized(km: "បើកការចាប់ផ្តើមពេលចូលប្រព័ន្ធក្នុង System Settings", en: "Enable Start at Login in System Settings"),
+                            message: localized(km: "macOS បានទប់ស្កាត់ការចុះឈ្មោះដោយស្វ័យប្រវត្តិ។\n\nសូមបើក Login Items & Extensions ចុច “+” នៅក្រោម Open at Login រួចបន្ថែម Mini Khmer Dictionary ពី Applications។", en: "macOS blocked automatic registration (this is common after updating an unsigned/ad-hoc build or running outside Applications).\n\nOpen Login Items & Extensions, click “+” under Open at Login, and add Mini Khmer Dictionary from Applications.")
                         )
                         return
                     }
                 }
                 if service.status == .requiresApproval {
                     showLoginItemAlert(
-                        title: "Approve Start at Login",
-                        message: "Allow Mini Khmer Dictionary in System Settings › General › Login Items & Extensions so macOS can launch it when you sign in."
+                        title: localized(km: "អនុម័តការបើកពេលចូលប្រព័ន្ធ", en: "Approve Start at Login"),
+                        message: localized(km: "សូមអនុញ្ញាត Mini Khmer Dictionary ក្នុង System Settings › General › Login Items & Extensions ដើម្បីឱ្យ macOS បើកវាពេលអ្នកចូលប្រព័ន្ធ។", en: "Allow Mini Khmer Dictionary in System Settings › General › Login Items & Extensions so macOS can launch it when you sign in.")
                     )
                 }
         }
@@ -695,8 +779,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.alertStyle = .informational
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "Open Login Items…")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized(km: "បើក Login Items…", en: "Open Login Items…"))
+        alert.addButton(withTitle: localized("common.cancel"))
         if alert.runModal() == .alertFirstButtonReturn {
             SMAppService.openSystemSettingsLoginItems()
         }

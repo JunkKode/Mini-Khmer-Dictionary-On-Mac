@@ -23,16 +23,45 @@ enum SelectionReader {
         case needsPermission
     }
 
+    /// Either permission lets the app press keys: PostEvent, which is all it
+    /// asks for, or full Accessibility ("Control your entire Mac"), which is
+    /// what System Settings may grant instead. Checking only PostEvent left
+    /// the app sure it had no permission while it had Accessibility.
     static var hasPermission: Bool {
-        CGPreflightPostEventAccess()
+        let granted = CGPreflightPostEventAccess() || AXIsProcessTrusted()
+        if granted, !UserDefaults.standard.bool(forKey: grantedKey) {
+            UserDefaults.standard.set(true, forKey: grantedKey)
+        }
+        return granted
+    }
+
+    private static let grantedKey = "accessibilityWasGranted"
+
+    /// The permission was given once and isn't any more. That's what an
+    /// update signed differently looks like: System Settings still shows the
+    /// switch on, but it belongs to the old build, so turning it on again
+    /// does nothing until the old entry is removed.
+    static var permissionLost: Bool {
+        !hasPermission && UserDefaults.standard.bool(forKey: grantedKey)
+    }
+
+    /// What to tell the user when the permission is missing.
+    static var permissionAdvice: String {
+        permissionLost
+            ? localized(km: "macOS បានឈប់អនុវត្តសិទ្ធិ Accessibility ជាញឹកញាប់ក្រោយធ្វើបច្ចុប្បន្នភាព។ ក្នុង System Settings › Privacy & Security › Accessibility សូមជ្រើស Mini Khmer Dictionary ដកចេញដោយចុច − រួចបន្ថែមម្តងទៀត (ឬដំណើរការ៖ tccutil reset PostEvent com.kuong.Mini-Khmer-Dictionary)។", en: "macOS stopped applying the Accessibility permission, usually after an update. In System Settings › Privacy & Security › Accessibility, select Mini Khmer Dictionary, remove it with −, then add it again (or run: tccutil reset PostEvent com.kuong.Mini-Khmer-Dictionary).")
+            : localized(km: "សូមអនុញ្ញាត Mini Khmer Dictionary ក្នុង System Settings › Privacy & Security › Accessibility។", en: "Allow Mini Khmer Dictionary in System Settings › Privacy & Security › Accessibility.")
     }
 
     /// Shows macOS's own prompt for the permission, once per launch at most:
     /// it does nothing more after the first refusal anyway.
     static func requestPermission() {
-        guard !hasRequested else { return }
+        guard !hasRequested, !hasPermission else { return }
         hasRequested = true
-        CGRequestPostEventAccess()
+        // macOS shows a prompt only for an app it has no entry for yet.
+        if !CGRequestPostEventAccess() {
+            let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        }
     }
 
     private static var hasRequested = false

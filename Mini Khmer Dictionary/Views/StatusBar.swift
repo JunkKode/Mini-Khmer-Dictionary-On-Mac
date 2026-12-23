@@ -20,7 +20,7 @@ struct StatusBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(countText)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .accessibilityLabel(countText)
@@ -28,10 +28,10 @@ struct StatusBar: View {
             Spacer(minLength: 6)
 
             if hasSelection {
-                KeyHint(keys: "\u{23CE}", label: "Copy")
-                KeyHint(keys: "\u{2318}\u{23CE}", label: "Copy entry")
+                KeyHint(keys: "\u{23CE}", label: localized(km: "ចម្លង", en: "Copy"))
+                KeyHint(keys: "\u{2318}\u{23CE}", label: localized(km: "ចម្លងទាំងអស់", en: "Copy entry"))
             } else {
-                KeyHint(keys: "\u{2191}\u{2193}", label: "Navigate")
+                KeyHint(keys: "\u{2191}\u{2193}", label: localized(km: "រុករក", en: "Navigate"))
             }
 
             Button {
@@ -39,23 +39,23 @@ struct StatusBar: View {
                 NSApplication.shared.terminate(nil)
             } label: {
                 Image(systemName: "power")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help("Quit Mini Khmer Dictionary")
-            .accessibilityLabel("Quit Mini Khmer Dictionary")
+            .help(localized("menu.quit"))
+            .accessibilityLabel(localized("menu.quit"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
     }
 
     private var countText: String {
-        guard totalCount > 0 else { return "Loading…" }
-        guard isFiltered else { return "\(totalCount.formatted()) words" }
+        guard totalCount > 0 else { return localized(km: "កំពុងផ្ទុក…", en: "Loading…") }
+        guard isFiltered else { return localized(km: "\(totalCount.formatted()) ពាក្យ", en: "\(totalCount.formatted()) words") }
         // More pages are fetched as the list scrolls, so the count is a floor.
-        if hasMore { return "\(resultCount)+ matches" }
-        return "\(resultCount) match\(resultCount == 1 ? "" : "es")"
+        if hasMore { return localized(km: "\(resultCount)+ លទ្ធផល", en: "\(resultCount)+ matches") }
+        return localized(km: "\(resultCount) លទ្ធផល", en: "\(resultCount) match\(resultCount == 1 ? "" : "es")")
     }
 }
 
@@ -67,7 +67,7 @@ struct KeyHint: View {
     var body: some View {
         HStack(spacing: 3) {
             Text(keys)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.app(size: 10, weight: .semibold))
                 .padding(.horizontal, 4)
                 .frame(minWidth: 18, minHeight: 15)
                 .background(
@@ -75,7 +75,7 @@ struct KeyHint: View {
                         .fill(Color.primary.opacity(0.08))
                 )
             Text(label)
-                .font(.system(size: 10))
+                .font(.app(size: 10))
         }
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)

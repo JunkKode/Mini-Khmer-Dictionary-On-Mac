@@ -29,6 +29,7 @@
 		04E0E13F30AC331F005E59E6 /* Workbook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E0FE30AC331F005E59E6 /* Workbook.swift */; };
 		04E0E14030AC331F005E59E6 /* CalculatorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10030AC331F005E59E6 /* CalculatorModel.swift */; };
 		04E0E14130AC331F005E59E6 /* CalendarModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10130AC331F005E59E6 /* CalendarModel.swift */; };
+		A3C9037C7A784FD0536038C4 /* LeavePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4858936FD02CCDB8D01B438 /* LeavePlan.swift */; };
 		04E0E14230AC331F005E59E6 /* DictionaryEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10230AC331F005E59E6 /* DictionaryEntry.swift */; };
 		04E0E14330AC331F005E59E6 /* DictionaryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10330AC331F005E59E6 /* DictionaryModel.swift */; };
 		04E0E14430AC331F005E59E6 /* DictionaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10430AC331F005E59E6 /* DictionaryStore.swift */; };
@@ -38,6 +39,7 @@
 		04E0E14830AC331F005E59E6 /* SpellCheckModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10830AC331F005E59E6 /* SpellCheckModel.swift */; };
 		04E0E14930AC331F005E59E6 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10C30AC331F005E59E6 /* AppDelegate.swift */; };
 		04E0E14A30AC331F005E59E6 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10D30AC331F005E59E6 /* AppTheme.swift */; };
+		43BED759B75D57637D371A75 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51540F623B584DD0297CA15D /* AppFont.swift */; };
 		04E0E14B30AC331F005E59E6 /* CalculatorKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10E30AC331F005E59E6 /* CalculatorKeyboard.swift */; };
 		04E0E14C30AC331F005E59E6 /* DismissPopoverAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E10F30AC331F005E59E6 /* DismissPopoverAction.swift */; };
 		04E0E14D30AC331F005E59E6 /* GridKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11030AC331F005E59E6 /* GridKeyboard.swift */; };
@@ -51,6 +53,12 @@
 		04E0E15530AC331F005E59E6 /* SmartCalculatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11930AC331F005E59E6 /* SmartCalculatorView.swift */; };
 		04E0E15630AC331F005E59E6 /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11A30AC331F005E59E6 /* ToolsView.swift */; };
 		04E0E15730AC331F005E59E6 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11C30AC331F005E59E6 /* CalendarView.swift */; };
+		E66CAD55FEA7F654D48B320D /* LeavePlanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D3268C93BC71485AAB1A21 /* LeavePlanViews.swift */; };
+		26E711C1C17E73D985CFF881 /* MonthScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = E57058B905B3EDDF0257C345 /* MonthScrolling.swift */; };
+		45FC2BF42914E44AEE1A36EE /* MonthGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBA2F77B3AF375FD0418579A /* MonthGrid.swift */; };
+		F97B643A76E52595C68A2343 /* MonthPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5905FC6E814F798586D34EA5 /* MonthPicker.swift */; };
+		D90A70A423E8DD46A97F52D4 /* MorphingTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 540DF9557E78971CA3CB51D8 /* MorphingTitle.swift */; };
+		719935F22EA63C6D2D71926A /* MonthList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2391DFAF3373329FB4197C40 /* MonthList.swift */; };
 		04E0E15830AC331F005E59E6 /* CopyToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11D30AC331F005E59E6 /* CopyToastView.swift */; };
 		04E0E15930AC331F005E59E6 /* DetailPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11E30AC331F005E59E6 /* DetailPane.swift */; };
 		04E0E15A30AC331F005E59E6 /* DictionaryPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E11F30AC331F005E59E6 /* DictionaryPopoverView.swift */; };
@@ -64,11 +72,13 @@
 		04E0E16230AC331F005E59E6 /* StatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E12730AC331F005E59E6 /* StatusBar.swift */; };
 		04E0E16330AC331F005E59E6 /* Mini_Khmer_DictionaryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0E12B30AC331F005E59E6 /* Mini_Khmer_DictionaryApp.swift */; };
 		04E0E16430AC331F005E59E6 /* khmer_dict.sqlite3 in Resources */ = {isa = PBXBuildFile; fileRef = 04E0E10A30AC331F005E59E6 /* khmer_dict.sqlite3 */; };
+		4141F9DB3A0A3005662F29A7 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = EF636EA058D12CE705333E91 /* Fonts */; };
 		04E0E16530AC331F005E59E6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04E0E12930AC331F005E59E6 /* Assets.xcassets */; };
 		C0DE000000000000005EED0C /* KhmerCalendarWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE000000000000005EED00 /* KhmerCalendarWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AB1E00000000000051EC7000 /* QuickLookupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7000 /* QuickLookupModel.swift */; };
 		AB1E00000000000051EC7001 /* QuickLookupCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7001 /* QuickLookupCard.swift */; };
 		AB1E00000000000051EC7002 /* SelectionReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7002 /* SelectionReader.swift */; };
+		AB1E00000000000051EC7010 /* ScreenColorPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7010 /* ScreenColorPicker.swift */; };
 		AB1E00000000000051EC7003 /* QuickLookupPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7003 /* QuickLookupPanel.swift */; };
 		AB1E00000000000051EC700A /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC700A /* ClipboardHistory.swift */; };
 		AB1E00000000000051EC700B /* ClipboardHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC700B /* ClipboardHistoryView.swift */; };
@@ -84,6 +94,8 @@
 		AB1E00000000000051EC7022 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7022 /* UpdateView.swift */; };
 		AB1E00000000000051EC7023 /* UpdateWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7023 /* UpdateWindow.swift */; };
 		AB1E00000000000051EC7024 /* CalendarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7024 /* CalendarWindow.swift */; };
+		AB1E00000000000051EC7025 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7025 /* Localization.swift */; };
+		AB1E00000000000051EC7026 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AB1D00000000000051EC7026 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -134,6 +146,7 @@
 		04E0E0FE30AC331F005E59E6 /* Workbook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbook.swift; sourceTree = "<group>"; };
 		04E0E10030AC331F005E59E6 /* CalculatorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalculatorModel.swift; sourceTree = "<group>"; };
 		04E0E10130AC331F005E59E6 /* CalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModel.swift; sourceTree = "<group>"; };
+		F4858936FD02CCDB8D01B438 /* LeavePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeavePlan.swift; sourceTree = "<group>"; };
 		04E0E10230AC331F005E59E6 /* DictionaryEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryEntry.swift; sourceTree = "<group>"; };
 		04E0E10330AC331F005E59E6 /* DictionaryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryModel.swift; sourceTree = "<group>"; };
 		04E0E10430AC331F005E59E6 /* DictionaryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryStore.swift; sourceTree = "<group>"; };
@@ -142,8 +155,10 @@
 		04E0E10730AC331F005E59E6 /* RomanizedSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomanizedSearch.swift; sourceTree = "<group>"; };
 		04E0E10830AC331F005E59E6 /* SpellCheckModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpellCheckModel.swift; sourceTree = "<group>"; };
 		04E0E10A30AC331F005E59E6 /* khmer_dict.sqlite3 */ = {isa = PBXFileReference; lastKnownFileType = file; path = khmer_dict.sqlite3; sourceTree = "<group>"; };
+		EF636EA058D12CE705333E91 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
 		04E0E10C30AC331F005E59E6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		04E0E10D30AC331F005E59E6 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		51540F623B584DD0297CA15D /* AppFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppFont.swift; sourceTree = "<group>"; };
 		04E0E10E30AC331F005E59E6 /* CalculatorKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalculatorKeyboard.swift; sourceTree = "<group>"; };
 		04E0E10F30AC331F005E59E6 /* DismissPopoverAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DismissPopoverAction.swift; sourceTree = "<group>"; };
 		04E0E11030AC331F005E59E6 /* GridKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridKeyboard.swift; sourceTree = "<group>"; };
@@ -157,6 +172,12 @@
 		04E0E11930AC331F005E59E6 /* SmartCalculatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartCalculatorView.swift; sourceTree = "<group>"; };
 		04E0E11A30AC331F005E59E6 /* ToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsView.swift; sourceTree = "<group>"; };
 		04E0E11C30AC331F005E59E6 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
+		D8D3268C93BC71485AAB1A21 /* LeavePlanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeavePlanViews.swift; sourceTree = "<group>"; };
+		E57058B905B3EDDF0257C345 /* MonthScrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthScrolling.swift; sourceTree = "<group>"; };
+		EBA2F77B3AF375FD0418579A /* MonthGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthGrid.swift; sourceTree = "<group>"; };
+		5905FC6E814F798586D34EA5 /* MonthPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthPicker.swift; sourceTree = "<group>"; };
+		540DF9557E78971CA3CB51D8 /* MorphingTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorphingTitle.swift; sourceTree = "<group>"; };
+		2391DFAF3373329FB4197C40 /* MonthList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthList.swift; sourceTree = "<group>"; };
 		04E0E11D30AC331F005E59E6 /* CopyToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyToastView.swift; sourceTree = "<group>"; };
 		04E0E11E30AC331F005E59E6 /* DetailPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPane.swift; sourceTree = "<group>"; };
 		04E0E11F30AC331F005E59E6 /* DictionaryPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryPopoverView.swift; sourceTree = "<group>"; };
@@ -175,6 +196,7 @@
 		AB1D00000000000051EC7000 /* QuickLookupModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookupModel.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7001 /* QuickLookupCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookupCard.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7002 /* SelectionReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionReader.swift; sourceTree = "<group>"; };
+		AB1D00000000000051EC7010 /* ScreenColorPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenColorPicker.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7003 /* QuickLookupPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookupPanel.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC700A /* ClipboardHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistory.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC700B /* ClipboardHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryView.swift; sourceTree = "<group>"; };
@@ -190,6 +212,8 @@
 		AB1D00000000000051EC7022 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7023 /* UpdateWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateWindow.swift; sourceTree = "<group>"; };
 		AB1D00000000000051EC7024 /* CalendarWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarWindow.swift; sourceTree = "<group>"; };
+		AB1D00000000000051EC7025 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
+		AB1D00000000000051EC7026 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -304,6 +328,7 @@
 				04E0E0FF30AC331F005E59E6 /* Grid */,
 				04E0E10030AC331F005E59E6 /* CalculatorModel.swift */,
 				04E0E10130AC331F005E59E6 /* CalendarModel.swift */,
+				F4858936FD02CCDB8D01B438 /* LeavePlan.swift */,
 				AB1D00000000000051EC701E /* QuickCheckModel.swift */,
 				AB1D00000000000051EC7021 /* AppUpdater.swift */,
 				AB1D00000000000051EC700A /* ClipboardHistory.swift */,
@@ -323,6 +348,8 @@
 			isa = PBXGroup;
 			children = (
 				04E0E10A30AC331F005E59E6 /* khmer_dict.sqlite3 */,
+				EF636EA058D12CE705333E91 /* Fonts */,
+				AB1D00000000000051EC7026 /* Localizable.xcstrings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -340,7 +367,10 @@
 				AB1D00000000000051EC700C /* FloatingPanel.swift */,
 				AB1D00000000000051EC7003 /* QuickLookupPanel.swift */,
 				AB1D00000000000051EC7002 /* SelectionReader.swift */,
+				AB1D00000000000051EC7010 /* ScreenColorPicker.swift */,
 				04E0E10D30AC331F005E59E6 /* AppTheme.swift */,
+				51540F623B584DD0297CA15D /* AppFont.swift */,
+				AB1D00000000000051EC7025 /* Localization.swift */,
 				04E0E10E30AC331F005E59E6 /* CalculatorKeyboard.swift */,
 				04E0E10F30AC331F005E59E6 /* DismissPopoverAction.swift */,
 				04E0E11030AC331F005E59E6 /* GridKeyboard.swift */,
@@ -369,6 +399,12 @@
 			children = (
 				04E0E11B30AC331F005E59E6 /* Calculator */,
 				04E0E11C30AC331F005E59E6 /* CalendarView.swift */,
+				D8D3268C93BC71485AAB1A21 /* LeavePlanViews.swift */,
+				E57058B905B3EDDF0257C345 /* MonthScrolling.swift */,
+				EBA2F77B3AF375FD0418579A /* MonthGrid.swift */,
+				5905FC6E814F798586D34EA5 /* MonthPicker.swift */,
+				540DF9557E78971CA3CB51D8 /* MorphingTitle.swift */,
+				2391DFAF3373329FB4197C40 /* MonthList.swift */,
 				04E0E11D30AC331F005E59E6 /* CopyToastView.swift */,
 				04E0E11E30AC331F005E59E6 /* DetailPane.swift */,
 				AB1D00000000000051EC701F /* QuickCheckCard.swift */,
@@ -472,9 +508,10 @@
 				};
 			};
 			buildConfigurationList = 049399853051B3A800F7B216 /* Build configuration list for PBXProject "Mini Khmer Dictionary" */;
-			developmentRegion = en;
+			developmentRegion = km;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				km,
 				en,
 				Base,
 			);
@@ -498,6 +535,8 @@
 			files = (
 				042609A130A4D557003626B4 /* AppIcon.icon in Resources */,
 				04E0E16430AC331F005E59E6 /* khmer_dict.sqlite3 in Resources */,
+				4141F9DB3A0A3005662F29A7 /* Fonts in Resources */,
+				AB1E00000000000051EC7026 /* Localizable.xcstrings in Resources */,
 				04E0E16530AC331F005E59E6 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -537,6 +576,7 @@
 				04E0E13F30AC331F005E59E6 /* Workbook.swift in Sources */,
 				04E0E14030AC331F005E59E6 /* CalculatorModel.swift in Sources */,
 				04E0E14130AC331F005E59E6 /* CalendarModel.swift in Sources */,
+				A3C9037C7A784FD0536038C4 /* LeavePlan.swift in Sources */,
 				AB1E00000000000051EC701E /* QuickCheckModel.swift in Sources */,
 				AB1E00000000000051EC7021 /* AppUpdater.swift in Sources */,
 				AB1E00000000000051EC700A /* ClipboardHistory.swift in Sources */,
@@ -558,7 +598,10 @@
 				AB1E00000000000051EC700C /* FloatingPanel.swift in Sources */,
 				AB1E00000000000051EC7003 /* QuickLookupPanel.swift in Sources */,
 				AB1E00000000000051EC7002 /* SelectionReader.swift in Sources */,
+				AB1E00000000000051EC7010 /* ScreenColorPicker.swift in Sources */,
 				04E0E14A30AC331F005E59E6 /* AppTheme.swift in Sources */,
+				43BED759B75D57637D371A75 /* AppFont.swift in Sources */,
+				AB1E00000000000051EC7025 /* Localization.swift in Sources */,
 				04E0E14B30AC331F005E59E6 /* CalculatorKeyboard.swift in Sources */,
 				04E0E14C30AC331F005E59E6 /* DismissPopoverAction.swift in Sources */,
 				04E0E14D30AC331F005E59E6 /* GridKeyboard.swift in Sources */,
@@ -572,6 +615,12 @@
 				04E0E15530AC331F005E59E6 /* SmartCalculatorView.swift in Sources */,
 				04E0E15630AC331F005E59E6 /* ToolsView.swift in Sources */,
 				04E0E15730AC331F005E59E6 /* CalendarView.swift in Sources */,
+				E66CAD55FEA7F654D48B320D /* LeavePlanViews.swift in Sources */,
+				26E711C1C17E73D985CFF881 /* MonthScrolling.swift in Sources */,
+				45FC2BF42914E44AEE1A36EE /* MonthGrid.swift in Sources */,
+				F97B643A76E52595C68A2343 /* MonthPicker.swift in Sources */,
+				D90A70A423E8DD46A97F52D4 /* MorphingTitle.swift in Sources */,
+				719935F22EA63C6D2D71926A /* MonthList.swift in Sources */,
 				04E0E15830AC331F005E59E6 /* CopyToastView.swift in Sources */,
 				04E0E15930AC331F005E59E6 /* DetailPane.swift in Sources */,
 				AB1E00000000000051EC701F /* QuickCheckCard.swift in Sources */,
@@ -737,7 +786,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 392Q38TVJN;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -754,7 +803,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13;
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kuong.Mini-Khmer-Dictionary";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -774,7 +823,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 392Q38TVJN;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -791,7 +840,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13;
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kuong.Mini-Khmer-Dictionary";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -808,7 +857,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 392Q38TVJN;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -822,7 +871,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kuong.Mini-Khmer-Dictionary.KhmerCalendarWidget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -837,7 +886,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 392Q38TVJN;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -851,7 +900,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kuong.Mini-Khmer-Dictionary.KhmerCalendarWidget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

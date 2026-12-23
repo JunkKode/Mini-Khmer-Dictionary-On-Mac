@@ -51,12 +51,19 @@ nonisolated enum KhmerMonth {
     /// For the smallest widget.
     static let tinyWeekdayNames = ["អា", "ចន្ទ", "អង្គ", "ពុ", "ព្រ", "សុ", "សៅ"]
 
-    /// The weeks of `month`, Sunday first, padded with the days around it to
+    /// Positions in the name lists above for a week starting on
+    /// `firstWeekday`, numbered as in `Calendar`: 1 is Sunday, 2 Monday.
+    static func weekdayOrder(from firstWeekday: Int) -> [Int] {
+        (0..<7).map { (firstWeekday - 1 + $0) % 7 }
+    }
+
+    /// The weeks of `month`, starting on `firstWeekday`, padded with the days around it to
     /// whole weeks: five rows for most months, six or four for some.
-    static func days(year: Int, month: Int, google: [CalendarDay: [String]] = [:]) -> [KhmerMonthDay] {
+    static func days(year: Int, month: Int, google: [CalendarDay: [String]] = [:],
+                     firstWeekday: Int = 1) -> [KhmerMonthDay] {
         let calendar = KhmerDateText.calendar
         let first = CalendarDay(year: year, month: month, day: 1)
-        let leading = calendar.component(.weekday, from: first.date()) - 1
+        let leading = (calendar.component(.weekday, from: first.date()) - firstWeekday + 7) % 7
         let length = calendar.range(of: .day, in: .month, for: first.date())?.count ?? 30
         let weeks = Int((Double(leading + length) / 7).rounded(.up))
         let start = first.adding(days: -leading)

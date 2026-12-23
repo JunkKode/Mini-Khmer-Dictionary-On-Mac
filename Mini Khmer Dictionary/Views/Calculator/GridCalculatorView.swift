@@ -42,17 +42,17 @@ struct GridCalculatorView: View {
     private var formulaBar: some View {
         HStack(spacing: 0) {
             Text(grid.nameBoxText)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.app(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(width: 60)
-                .accessibilityLabel("Selection \(grid.nameBoxText)")
+                .accessibilityLabel(localized(km: "ជម្រើស \(grid.nameBoxText)", en: "Selection \(grid.nameBoxText)"))
 
             Divider()
 
             Image(systemName: "function")
-                .font(.system(size: 12))
+                .font(.app(size: 12))
                 .foregroundStyle(grid.isEditing ? Color.accentColor : Color.secondary.opacity(0.6))
                 .padding(.horizontal, 6)
                 .accessibilityHidden(true)
@@ -81,8 +81,8 @@ struct GridCalculatorView: View {
                     Image(systemName: "arrow.uturn.backward")
                 }
                 .disabled(!grid.canUndo)
-                .help("Undo (⌘Z)")
-                .accessibilityLabel("Undo")
+                .help(localized(km: "មិនធ្វើវិញ (⌘Z)", en: "Undo (⌘Z)"))
+                .accessibilityLabel(localized(km: "មិនធ្វើវិញ", en: "Undo"))
 
                 Button {
                     grid.redo()
@@ -90,8 +90,8 @@ struct GridCalculatorView: View {
                     Image(systemName: "arrow.uturn.forward")
                 }
                 .disabled(!grid.canRedo)
-                .help("Redo (⌘Y or ⇧⌘Z)")
-                .accessibilityLabel("Redo")
+                .help(localized(km: "ធ្វើវិញ (⌘Y ឬ ⇧⌘Z)", en: "Redo (⌘Y or ⇧⌘Z)"))
+                .accessibilityLabel(localized(km: "ធ្វើវិញ", en: "Redo"))
 
                 Button {
                     grid.clearAll()
@@ -99,11 +99,13 @@ struct GridCalculatorView: View {
                     Image(systemName: "trash")
                 }
                 .disabled(grid.sheet.isEmpty)
-                .help(grid.workbook.isGrouped ? "Clear every cell on the grouped sheets (⌘Z brings them back)" : "Clear every cell on this sheet (⌘Z brings them back)")
-                .accessibilityLabel("Clear all cells")
+                .help(grid.workbook.isGrouped
+                      ? localized(km: "សម្អាតក្រឡាទាំងអស់លើសន្លឹកដែលបានដាក់ក្រុម (⌘Z ដើម្បីទាញមកវិញ)", en: "Clear every cell on the grouped sheets (⌘Z brings them back)")
+                      : localized(km: "សម្អាតក្រឡាទាំងអស់លើសន្លឹកនេះ (⌘Z ដើម្បីទាញមកវិញ)", en: "Clear every cell on this sheet (⌘Z brings them back)"))
+                .accessibilityLabel(localized(km: "សម្អាតក្រឡាទាំងអស់", en: "Clear all cells"))
             }
             .buttonStyle(.borderless)
-            .font(.system(size: 11))
+            .font(.app(size: 11))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
         }
@@ -121,8 +123,8 @@ struct GridCalculatorView: View {
     @ViewBuilder
     private var placeholder: some View {
         if grid.formulaBarText.isEmpty, !grid.isEditing {
-            Text("Type a number, text or =formula")
-                .font(.system(size: 13))
+            Text(localized(km: "វាយលេខ អត្ថបទ ឬ =រូបមន្ត", en: "Type a number, text or =formula"))
+                .font(.app(size: 13))
                 .foregroundStyle(.tertiary)
                 .padding(.leading, 8)
                 .allowsHitTesting(false)
@@ -137,7 +139,7 @@ struct GridCalculatorView: View {
             hintContent
             Spacer(minLength: 0)
         }
-        .font(.system(size: 11))
+        .font(.app(size: 11))
         .lineLimit(1)
         .padding(.horizontal, 12)
         .frame(height: 24)
@@ -148,17 +150,17 @@ struct GridCalculatorView: View {
     private var hintContent: some View {
         if let target = grid.fillTarget {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 10))
+                .font(.app(size: 10))
                 .foregroundStyle(.secondary)
-            Text("Release to fill \(target.name)")
+            Text(localized(km: "លែងដើម្បីបំពេញ \(target.name)", en: "Release to fill \(target.name)"))
                 .fontWeight(.medium)
-            Text("· hold ⌥ to count up from a single number  · drag back inside to cancel")
+            Text(localized(km: "· សង្កត់ ⌥ ដើម្បីរាប់ឡើងពីលេខតែមួយ · អូសត្រឡប់មកក្នុងវិញដើម្បីបោះបង់", en: "· hold ⌥ to count up from a single number  · drag back inside to cancel"))
                 .foregroundStyle(.secondary)
         } else if grid.completion != nil {
             EmptyView()  // the suggestion list covers this line
         } else if grid.isEditing, let hint = grid.signature, let function = grid.functions.function(named: hint.functionName) {
             function.signatureText(activeArgument: hint.argumentIndex)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.app(size: 12, design: .monospaced))
                 .layoutPriority(1)
             Spacer(minLength: 4)
             previewText(grid.editPreview)
@@ -166,16 +168,16 @@ struct GridCalculatorView: View {
             switch grid.editPreview {
             case .value, .empty:
                 previewText(grid.editPreview)
-                Text("· click or drag across cells to use them")
+                Text(localized(km: "· ចុច ឬអូសកាត់ក្រឡាដើម្បីប្រើវា", en: "· click or drag across cells to use them"))
                     .foregroundStyle(.tertiary)
             case .failure(let error) where error.kind == .incomplete:
-                Text("Click a cell, or drag across a range, to put it in the formula")
+                Text(localized(km: "ចុចក្រឡា ឬអូសជ្រើសជួរ ដើម្បីបញ្ចូលក្នុងរូបមន្ត", en: "Click a cell, or drag across a range, to put it in the formula"))
                     .foregroundStyle(.secondary)
             case .failure(let error):
                 errorText(error)
             }
         } else if grid.isEditing {
-            Text("⏎ enters · ⇥ moves right · start with = for a formula")
+            Text(localized(km: "⏎ បញ្ចូល · ⇥ ទៅស្តាំ · ចាប់ផ្តើមដោយ = សម្រាប់រូបមន្ត", en: "⏎ enters · ⇥ moves right · start with = for a formula"))
                 .foregroundStyle(.secondary)
         } else if let summary = grid.selectionSummary {
             selectionSummaryText(summary)
@@ -190,13 +192,13 @@ struct GridCalculatorView: View {
                     .fontWeight(.semibold)
                     .monospacedDigit()
             case .value(let value, _):
-                Text("\(grid.activeCell.name) · \(value.typeName) · F2 or double-click to edit")
+                Text(localized(km: "\(grid.activeCell.name) · \(value.localizedTypeName) · F2 ឬចុចពីរដងដើម្បីកែសម្រួល", en: "\(grid.activeCell.name) · \(value.localizedTypeName) · F2 or double-click to edit"))
                     .foregroundStyle(.secondary)
             case .empty:
                 Image(systemName: "lightbulb")
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
                     .foregroundStyle(.tertiary)
-                Text("Type to fill \(grid.activeCell.name) · drag to select · ⇧ or ⌘-click to add")
+                Text(localized(km: "វាយដើម្បីបំពេញ \(grid.activeCell.name) · អូសដើម្បីជ្រើស · ⇧ ឬ ⌘-ចុចដើម្បីបន្ថែម", en: "Type to fill \(grid.activeCell.name) · drag to select · ⇧ or ⌘-click to add"))
                     .foregroundStyle(.secondary)
             }
         }
@@ -204,15 +206,17 @@ struct GridCalculatorView: View {
 
     private func selectionSummaryText(_ summary: (cells: Int, numbers: Int, sum: Double, average: Double?)) -> some View {
         HStack(spacing: 12) {
-            Text(grid.selection.ranges.count > 1 ? "\(grid.selection.ranges.count) ranges" : grid.selection.current.name)
+            Text(grid.selection.ranges.count > 1
+                 ? localized(km: "\(grid.selection.ranges.count) ជួរ", en: "\(grid.selection.ranges.count) ranges")
+                 : grid.selection.current.name)
                 .foregroundStyle(.secondary)
             if summary.numbers > 0 {
-                statistic("Sum", FormulaFormatter.display(.number(summary.sum)))
+                statistic(localized(km: "ផលបូក", en: "Sum"), FormulaFormatter.display(.number(summary.sum)))
                 if let average = summary.average {
-                    statistic("Average", FormulaFormatter.display(.number(average), fractionDigits: 4))
+                    statistic(localized(km: "មធ្យមភាគ", en: "Average"), FormulaFormatter.display(.number(average), fractionDigits: 4))
                 }
             }
-            statistic("Count", "\(summary.cells)")
+            statistic(localized(km: "ចំនួន", en: "Count"), "\(summary.cells)")
         }
     }
 
@@ -235,7 +239,7 @@ struct GridCalculatorView: View {
     private func errorText(_ error: FormulaError) -> some View {
         HStack(spacing: 6) {
             Text(error.code)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.app(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.red)
             Text(error.message)
                 .foregroundStyle(.primary)
@@ -320,7 +324,7 @@ struct GridCalculatorView: View {
             ForEach(0..<grid.sheet.columns, id: \.self) { column in
                 let isSelected = highlighted.contains(column)
                 Text(CellAddress.columnName(column))
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                    .font(.app(size: 11, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 22, maxHeight: 22)
                     .background(isSelected ? Color.accentColor.opacity(0.12) : .clear)
@@ -342,7 +346,7 @@ struct GridCalculatorView: View {
         HStack(spacing: 0) {
             let isSelectedRow = selection.rows.contains(row)
             Text("\(row + 1)")
-                .font(.system(size: 11, weight: isSelectedRow ? .semibold : .regular))
+                .font(.app(size: 11, weight: isSelectedRow ? .semibold : .regular))
                 .monospacedDigit()
                 .foregroundStyle(isSelectedRow ? Color.accentColor : Color.secondary)
                 .frame(width: Self.rowHeaderWidth, height: Self.rowHeight)
@@ -363,7 +367,7 @@ struct GridCalculatorView: View {
                 )
                 .gesture(cellGesture(for: address))
                 .contextMenu { cellMenu(for: address) }
-                .accessibilityLabel("\(address.name), \(content.text.isEmpty ? "empty" : content.text)")
+                .accessibilityLabel("\(address.name), \(content.text.isEmpty ? localized(km: "ទទេ", en: "empty") : content.text)")
                 .accessibilityAddTraits(selection.contains(address) ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { grid.pointerDown(at: address, shift: false, command: false, clickCount: 1); grid.pointerUp() }
             }
@@ -421,8 +425,8 @@ struct GridCalculatorView: View {
                             grid.fillEnded(series: NSEvent.modifierFlags.contains(.option))
                         }
                 )
-                .help("Drag to fill: continues a series (1, 2, 3…; Item 1, Item 2…; months) or copies. ⌥ makes a single number count up.")
-                .accessibilityLabel("Fill handle")
+                .help(localized(km: "អូសដើម្បីបំពេញ៖ បន្តលំដាប់ (1, 2, 3…; Item 1, Item 2…; ខែ) ឬចម្លង។ ⌥ ធ្វើឱ្យលេខតែមួយរាប់ឡើង។", en: "Drag to fill: continues a series (1, 2, 3…; Item 1, Item 2…; months) or copies. ⌥ makes a single number count up."))
+                .accessibilityLabel(localized(km: "ចំណុចអូសបំពេញ", en: "Fill handle"))
         }
     }
 
@@ -430,15 +434,15 @@ struct GridCalculatorView: View {
     /// on that cell.
     @ViewBuilder
     private func cellMenu(for address: CellAddress) -> some View {
-        Button("Cut") { grid.prepareContextAction(at: address); grid.cutSelection() }
-        Button("Copy") { grid.prepareContextAction(at: address); grid.copySelection() }
+        Button(localized(km: "កាត់", en: "Cut")) { grid.prepareContextAction(at: address); grid.cutSelection() }
+        Button(localized(km: "ចម្លង", en: "Copy")) { grid.prepareContextAction(at: address); grid.copySelection() }
         Divider()
-        Button("Paste") { grid.prepareContextAction(at: address); grid.paste(.normal) }
+        Button(localized(km: "បិទភ្ជាប់", en: "Paste")) { grid.prepareContextAction(at: address); grid.paste(.normal) }
             .disabled(!grid.canPaste)
-        Button("Paste Values Only") { grid.prepareContextAction(at: address); grid.paste(.values) }
+        Button(localized(km: "បិទភ្ជាប់តែតម្លៃ", en: "Paste Values Only")) { grid.prepareContextAction(at: address); grid.paste(.values) }
             .disabled(!grid.canPaste)
         Divider()
-        Button("Clear Contents") { grid.prepareContextAction(at: address); grid.clearSelection() }
+        Button(localized(km: "សម្អាតមាតិកា", en: "Clear Contents")) { grid.prepareContextAction(at: address); grid.clearSelection() }
     }
 
     private func content(at address: CellAddress) -> GridCellView.Content {
@@ -501,7 +505,7 @@ private struct GridCellView: View, Equatable {
 
     var body: some View {
         Text(content.text)
-            .font(.system(size: 12, weight: content.style == .error ? .semibold : .regular))
+            .font(.app(size: 12, weight: content.style == .error ? .semibold : .regular))
             .monospacedDigit()
             .foregroundStyle(content.style == .error ? Color.red : content.style == .preview ? Color.secondary : Color.primary)
             .italic(content.style == .preview)
@@ -564,7 +568,7 @@ private struct SelectionLayer: View {
                 if let fillLabel {
                     // The value the fill ends on, just past the far corner.
                     Text(fillLabel)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.app(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .padding(.horizontal, 6)
@@ -632,9 +636,11 @@ private struct FillHandle: View {
 private struct MarchingAnts: View {
     let animated: Bool
     let isCut: Bool
+    /// Kept mounted while another tab shows: no animating out of sight.
+    @Environment(\.isActiveTab) private var isActiveTab
 
     var body: some View {
-        if animated {
+        if animated, isActiveTab {
             TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                 ants(phase: CGFloat(context.date.timeIntervalSinceReferenceDate * 16).truncatingRemainder(dividingBy: 8))
             }
@@ -683,11 +689,11 @@ private struct SheetTabBar: View {
                             )
                         }
                         .contextMenu {
-                            Button("Rename…") { grid.beginRenaming(index) }
-                            Button("Delete Sheet", role: .destructive) { grid.deleteSheet(index) }
+                            Button(localized(km: "ប្តូរឈ្មោះ…", en: "Rename…")) { grid.beginRenaming(index) }
+                            Button(localized(km: "លុបសន្លឹក", en: "Delete Sheet"), role: .destructive) { grid.deleteSheet(index) }
                                 .disabled(!grid.workbook.canDeleteSheet)
                             Divider()
-                            Button("Add Sheet") { grid.addSheet() }
+                            Button(localized(km: "បន្ថែមសន្លឹក", en: "Add Sheet")) { grid.addSheet() }
                                 .disabled(!grid.workbook.canAddSheet)
                         }
                     }
@@ -699,21 +705,21 @@ private struct SheetTabBar: View {
                 grid.addSheet()
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.app(size: 11, weight: .medium))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .disabled(!grid.workbook.canAddSheet)
-            .help("Add a sheet")
-            .accessibilityLabel("Add sheet")
+            .help(localized(km: "បន្ថែមសន្លឹកថ្មី", en: "Add a sheet"))
+            .accessibilityLabel(localized(km: "បន្ថែមសន្លឹក", en: "Add sheet"))
 
             if grid.workbook.isGrouped {
-                Label("\(grid.workbook.groupedIndices.count) sheets grouped", systemImage: "square.stack.3d.up")
-                    .font(.system(size: 10, weight: .medium))
+                Label(localized(km: "បានដាក់ក្រុម \(grid.workbook.groupedIndices.count) សន្លឹក", en: "\(grid.workbook.groupedIndices.count) sheets grouped"), systemImage: "square.stack.3d.up")
+                    .font(.app(size: 10, weight: .medium))
                     .foregroundStyle(Color.accentColor)
                     .lineLimit(1)
                     .fixedSize()
-                    .help("Typing, clearing and pasting change every grouped sheet. Click one tab to ungroup.")
+                    .help(localized(km: "ការវាយ ការសម្អាត និងការបិទភ្ជាប់នឹងផ្លាស់ប្តូរសន្លឹកដែលបានដាក់ក្រុមទាំងអស់។ ចុចសន្លឹកមួយដើម្បីដកក្រុម។", en: "Typing, clearing and pasting change every grouped sheet. Click one tab to ungroup."))
             }
         }
         .padding(.trailing, 10)
@@ -736,9 +742,9 @@ private struct SheetTab: View {
     var body: some View {
         Group {
             if isRenaming {
-                TextField("Sheet name", text: $draft)
+                TextField(localized(km: "ឈ្មោះសន្លឹក", en: "Sheet name"), text: $draft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.app(size: 11, weight: .semibold))
                     .frame(width: 90)
                     .focused($isFieldFocused)
                     .onAppear {
@@ -751,7 +757,7 @@ private struct SheetTab: View {
                     }
             } else {
                 Text(name)
-                    .font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                    .font(.app(size: 11, weight: isActive ? .semibold : .regular))
                     .foregroundStyle(isGrouped ? Color.primary : Color.secondary)
                     .lineLimit(1)
             }
@@ -768,7 +774,7 @@ private struct SheetTab: View {
             }
         }
         .contentShape(Rectangle())
-        .help(isRenaming ? "" : "Click to show · ⇧-click to group a run · ⌘-click to add · double-click to rename")
+        .help(isRenaming ? "" : localized(km: "ចុចដើម្បីបង្ហាញ · ⇧-ចុចដើម្បីដាក់ក្រុមជាជួរ · ⌘-ចុចដើម្បីបន្ថែម · ចុចពីរដងដើម្បីប្តូរឈ្មោះ", en: "Click to show · ⇧-click to group a run · ⌘-click to add · double-click to rename"))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)

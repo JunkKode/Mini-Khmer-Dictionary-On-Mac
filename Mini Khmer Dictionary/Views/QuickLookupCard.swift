@@ -54,7 +54,7 @@ struct QuickLookupCard: View {
                     model.select(word)
                 } label: {
                     Text(word.typed)
-                        .font(.system(size: 13))
+                        .font(.app(size: 13))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(
@@ -65,12 +65,14 @@ struct QuickLookupCard: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(word.entry == nil)
-                .help(word.entry == nil ? "Not in the dictionary" : "Show \(word.entry?.word ?? word.typed)")
+                .help(word.entry == nil
+                      ? localized(km: "មិនមានក្នុងវចនានុក្រម", en: "Not in the dictionary")
+                      : localized(km: "បង្ហាញ \(word.entry?.word ?? word.typed)", en: "Show \(word.entry?.word ?? word.typed)"))
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .accessibilityLabel("Words in the selection")
+        .accessibilityLabel(localized(km: "ពាក្យក្នុងអត្ថបទដែលបានជ្រើស", en: "Words in the selection"))
     }
 
     // MARK: - Entry
@@ -81,8 +83,8 @@ struct QuickLookupCard: View {
             case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Looking up “\(model.text)”…")
-                        .font(.system(size: 12.5))
+                    Text(localized(km: "កំពុងស្វែងរក “\(model.text)”…", en: "Looking up “\(model.text)”…"))
+                        .font(.app(size: 12.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -94,14 +96,14 @@ struct QuickLookupCard: View {
                 if let word = model.selected, let entry = word.entry {
                     entryView(entry, isGuess: word.isGuess, typed: word.typed)
                 } else {
-                    notice("“\(model.text)” isn’t in the dictionary.")
+                    notice(localized(km: "“\(model.text)” មិនមានក្នុងវចនានុក្រមទេ។", en: "“\(model.text)” isn’t in the dictionary."))
                 }
         }
     }
 
     private func notice(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12.5))
+            .font(.app(size: 12.5))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
@@ -112,29 +114,29 @@ struct QuickLookupCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 if isGuess {
-                    Text("No entry for “\(typed)”. Closest spelling:")
-                        .font(.system(size: 11))
+                    Text(localized(km: "គ្មានពាក្យ “\(typed)” ទេ។ អក្ខរាវិរុទ្ធដែលជិតបំផុត៖", en: "No entry for “\(typed)”. Closest spelling:"))
+                        .font(.app(size: 11))
                         .foregroundStyle(.secondary)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(entry.word)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.app(size: 20, weight: .semibold))
                         .textSelection(.enabled)
                     if !entry.pronunciation.isEmpty {
                         Text(entry.pronunciation)
-                            .font(.system(size: 11.5))
+                            .font(.app(size: 11.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     if !entry.partOfSpeech.isEmpty {
-                        Tag(text: entry.partOfSpeech, help: "Part of speech")
+                        Tag(text: entry.partOfSpeech, help: localized(km: "ថ្នាក់ពាក្យ", en: "Part of speech"))
                     }
                 }
                 HStack(spacing: 6) {
                     if !entry.roman.isEmpty {
                         Text("≈ \(entry.roman)")
-                            .font(.system(size: 11))
+                            .font(.app(size: 11))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -144,13 +146,13 @@ struct QuickLookupCard: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 11)
-            .padding(.bottom, 8)
+            .padding(.bottom, 3)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     if model.senses.isEmpty {
                         Text(entry.gloss)
-                            .font(.system(size: 12.5))
+                            .font(.app(size: 12.5))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
@@ -161,6 +163,7 @@ struct QuickLookupCard: View {
                 }
                 .textSelection(.enabled)
                 .padding(.horizontal, 14)
+                .padding(.top, 6)  // or the scroll view cuts the marks above
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
@@ -196,29 +199,29 @@ struct QuickLookupCard: View {
             }
             .buttonStyle(.borderless)
             .disabled(!hasEntry)
-            .help(model.isSaved ? "Remove from Saved" : "Save")
-            .accessibilityLabel(model.isSaved ? "Remove from Saved" : "Save")
+            .help(model.isSaved ? localized(km: "ដកចេញពីបានរក្សាទុក", en: "Remove from Saved") : localized(km: "រក្សាទុក", en: "Save"))
+            .accessibilityLabel(model.isSaved ? localized(km: "ដកចេញពីបានរក្សាទុក", en: "Remove from Saved") : localized(km: "រក្សាទុក", en: "Save"))
 
-            Button(model.copied ? "Copied" : "Copy") {
+            Button(model.copied ? localized("common.copied") : localized(km: "ចម្លង", en: "Copy")) {
                 model.copy()
             }
             .buttonStyle(.borderless)
             .disabled(!hasEntry)
-            .help("Copy the word (⌘C) · with its definition (⇧⌘C)")
+            .help(localized(km: "ចម្លងពាក្យ (⌘C) · រួមទាំងនិយមន័យ (⇧⌘C)", en: "Copy the word (⌘C) · with its definition (⇧⌘C)"))
 
             Spacer()
 
             Text("esc")
-                .font(.system(size: 10.5))
+                .font(.app(size: 10.5))
                 .foregroundStyle(.tertiary)
 
-            Button("Open in Dictionary", action: onOpenInDictionary)
+            Button(appTitle: localized(km: "បើកក្នុងវចនានុក្រម", en: "Open in Dictionary"), size: 11, action: onOpenInDictionary)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .keyboardShortcut(.defaultAction)
-                .help("Show this in the full dictionary (⏎)")
+                .help(localized(km: "បង្ហាញពាក្យនេះក្នុងវចនានុក្រមពេញ (⏎)", en: "Show this in the full dictionary (⏎)"))
         }
-        .font(.system(size: 12))
+        .font(.app(size: 12))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }

@@ -75,7 +75,7 @@ final class QuickLookupModel: ObservableObject {
         phase = .loading
 
         guard let store = dictionary.openStore() else {
-            phase = .failed("The dictionary couldn't be opened.")
+            phase = .failed(localized(km: "មិនអាចបើកវចនានុក្រមបានទេ។", en: "The dictionary couldn't be opened."))
             return
         }
         do {

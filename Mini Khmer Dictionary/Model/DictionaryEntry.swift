@@ -28,12 +28,12 @@ struct DictionaryEntry: Identifiable, Hashable, Sendable {
     /// How common the word is today, in words.
     var usage: (label: String, level: Int) {
         switch frequency {
-        case 20_000...: ("Very common", 4)
-        case 2_000...: ("Common", 3)
-        case 200...: ("Everyday", 2)
-        case 20...: ("Uncommon", 1)
-        case 2...: ("Rare", 0)
-        default: ("Literary", 0)
+        case 20_000...: (localized(km: "ប្រើញឹកញាប់បំផុត", en: "Very common"), 4)
+        case 2_000...: (localized(km: "ប្រើញឹកញាប់", en: "Common"), 3)
+        case 200...: (localized(km: "ប្រើប្រចាំថ្ងៃ", en: "Everyday"), 2)
+        case 20...: (localized(km: "ប្រើតិច", en: "Uncommon"), 1)
+        case 2...: (localized(km: "កម្រប្រើ", en: "Rare"), 0)
+        default: (localized(km: "អក្សរសាស្ត្រ", en: "Literary"), 0)
         }
     }
 }

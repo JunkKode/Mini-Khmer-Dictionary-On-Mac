@@ -21,7 +21,7 @@ final class QuickCheckPanelController {
             width: QuickCheckCard.width,
             height: 140,
             maximumHeight: QuickCheckCard.maximumHeight,
-            accessibilityLabel: "Khmer spelling check"
+            accessibilityLabel: localized(km: "ពិនិត្យអក្ខរាវិរុទ្ធខ្មែរ", en: "Khmer spelling check")
         ) { [model, weak self] in
             QuickCheckCard(
                 model: model,

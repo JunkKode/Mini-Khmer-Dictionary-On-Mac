@@ -61,7 +61,8 @@ struct SimpleCalculator: Equatable {
         return Self.closingBrackets(source)
     }
     
-    private var engine: FormulaEngine { FormulaEngine() }
+    private static let sharedEngine = FormulaEngine()
+    private var engine: FormulaEngine { Self.sharedEngine }
     
     static func == (lhs: SimpleCalculator, rhs: SimpleCalculator) -> Bool {
         lhs.expression == rhs.expression && lhs.evaluatedExpression == rhs.evaluatedExpression && lhs.error == rhs.error

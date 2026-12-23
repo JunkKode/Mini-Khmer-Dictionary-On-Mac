@@ -59,6 +59,7 @@ struct SpellCheckView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: model.selection)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.completion)
         .task(id: model.text) {
+            guard model.checkedText != model.text else { return }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             await model.check()
@@ -68,8 +69,8 @@ struct SpellCheckView: View {
     @ViewBuilder
     private var placeholder: some View {
         if model.text.isEmpty {
-            Text("វាយ ឬបិទភ្ជាប់អត្ថបទខ្មែរ · Type or paste Khmer text to check")
-                .font(.system(size: 16))
+            Text(localized(km: "វាយ ឬបិទភ្ជាប់អត្ថបទខ្មែរដើម្បីពិនិត្យ", en: "Type or paste Khmer text to check"))
+                .font(.app(size: 16))
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 10)
@@ -83,24 +84,24 @@ struct SpellCheckView: View {
     @ViewBuilder
     private var issueList: some View {
         if let failure = model.failureMessage {
-            EmptyStateView(title: "Can't check spelling", systemImage: "exclamationmark.triangle", message: failure)
+            EmptyStateView(title: localized(km: "មិនអាចពិនិត្យអក្ខរាវិរុទ្ធបានទេ", en: "Can't check spelling"), systemImage: "exclamationmark.triangle", message: failure)
         } else if model.text.isEmpty {
             EmptyStateView(
-                title: "Nothing to check",
+                title: localized(km: "គ្មានអត្ថបទត្រូវពិនិត្យ", en: "Nothing to check"),
                 systemImage: "text.badge.checkmark",
-                message: "Select Khmer text in any app and choose Services › Check Khmer Spelling, or paste it here."
+                message: localized(km: "ជ្រើសអត្ថបទខ្មែរក្នុងកម្មវិធីណាមួយ រួចជ្រើស Services › Check Khmer Spelling ឬបិទភ្ជាប់នៅទីនេះ។", en: "Select Khmer text in any app and choose Services › Check Khmer Spelling, or paste it here.")
             )
         } else if model.currentIssues.isEmpty {
             if model.isChecking || model.checkedText != model.text {
                 ProgressView()
                     .controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Checking")
+                    .accessibilityLabel(localized(km: "កំពុងពិនិត្យ", en: "Checking"))
             } else {
                 EmptyStateView(
-                    title: "No problems found",
+                    title: localized(km: "រកមិនឃើញកំហុសទេ", en: "No problems found"),
                     systemImage: "checkmark.circle",
-                    message: "Every Khmer word is in the dictionary."
+                    message: localized(km: "ពាក្យខ្មែរទាំងអស់មាននៅក្នុងវចនានុក្រម។", en: "Every Khmer word is in the dictionary.")
                 )
             }
         } else {
@@ -129,31 +130,33 @@ struct SpellCheckView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             Text(summary)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(summary)
 
             Spacer(minLength: 6)
 
-            Button("Paste", action: model.paste)
-                .help("Replace the text with what's on the clipboard")
-            Button("Clear", action: model.clear)
+            Button(localized(km: "បិទភ្ជាប់", en: "Paste"), action: model.paste)
+                .help(localized(km: "ជំនួសអត្ថបទដោយអ្វីដែលមានក្នុងក្តារតម្បៀតខ្ទាស់", en: "Replace the text with what's on the clipboard"))
+            Button(localized(km: "សម្អាត", en: "Clear"), action: model.clear)
                 .disabled(model.text.isEmpty)
-            Button(model.didCopy ? "Copied" : "Copy Text", action: model.copyText)
+            Button(model.didCopy ? localized("common.copied") : localized(km: "ចម្លងអត្ថបទ", en: "Copy Text"), action: model.copyText)
                 .disabled(model.text.isEmpty)
-                .help("Copy the corrected text")
+                .help(localized(km: "ចម្លងអត្ថបទដែលបានកែតម្រូវ", en: "Copy the corrected text"))
         }
         .buttonStyle(.borderless)
-        .font(.system(size: 11))
+        .font(.app(size: 11))
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
     }
 
     private var summary: String {
-        guard !model.text.isEmpty else { return "Check Spelling" }
-        guard model.checkedText == model.text else { return "Checking…" }
+        guard !model.text.isEmpty else { return localized("tab.check") }
+        guard model.checkedText == model.text else { return localized("settings.update.checking") }
         let count = model.issues.count
-        return count == 0 ? "No problems" : "\(count) problem\(count == 1 ? "" : "s")"
+        return count == 0
+            ? localized(km: "គ្មានកំហុស", en: "No problems")
+            : localized(km: "\(count) កំហុស", en: "\(count) problem\(count == 1 ? "" : "s")")
     }
 }
 
@@ -169,23 +172,23 @@ private extension SpellingIssue.Kind {
 
     var title: String {
         switch self {
-        case .unknown: "Not in the dictionary"
-        case .soundAlike: "Similar letters mixed up"
-        case .typingOrder: "Typed in the wrong order"
-        case .variant: "Different spelling in the dictionary"
+        case .unknown: localized(km: "មិនមានក្នុងវចនានុក្រម", en: "Not in the dictionary")
+        case .soundAlike: localized(km: "អក្សរសូរដូចគ្នាត្រូវបានច្រឡំ", en: "Similar letters mixed up")
+        case .typingOrder: localized(km: "វាយខុសលំដាប់អក្សរ", en: "Typed in the wrong order")
+        case .variant: localized(km: "អក្ខរាវិរុទ្ធខុសគ្នាក្នុងវចនានុក្រម", en: "Different spelling in the dictionary")
         }
     }
 
     var explanation: String {
         switch self {
         case .unknown:
-            "It may be a typo, or a name or new word the dictionary doesn't have. Add it if it's correct."
+            localized(km: "អាចជាកំហុសវាយអក្សរ ឬជាឈ្មោះ ឬពាក្យថ្មីដែលមិនមានក្នុងវចនានុក្រម។ សូមបន្ថែមវា ប្រសិនបើត្រឹមត្រូវ។", en: "It may be a typo, or a name or new word the dictionary doesn't have. Add it if it's correct.")
         case .soundAlike:
-            "Letters that sound or look the same were probably swapped — like ា/ៀ, ូ/ោ, ៃ/ៅ, ្ដ/្ត, ំ/ម or ក/គ. Add it if it's correct."
+            localized(km: "អក្សរដែលមានសូរ ឬរូបរាងស្រដៀងគ្នាអាចត្រូវបានវាយច្រឡំ — ដូចជា ា/ៀ, ូ/ោ, ៃ/ៅ, ្ដ/្ត, ំ/ម ឬ ក/គ។ សូមបន្ថែមវា ប្រសិនបើត្រឹមត្រូវ។", en: "Letters that sound or look the same were probably swapped — like ា/ៀ, ូ/ោ, ៃ/ៅ, ្ដ/្ត, ំ/ម or ក/គ. Add it if it's correct.")
         case .typingOrder:
-            "The letters are right but were typed in a different order than standard Khmer encoding. It can look correct yet fail to search, sort or match."
+            localized(km: "អក្សរត្រឹមត្រូវ ប៉ុន្តែត្រូវបានវាយខុសលំដាប់យូនីកូដខ្មែរស្តង់ដារ។ វាអាចមើលទៅត្រឹមត្រូវ ប៉ុន្តែមិនអាចស្វែងរក ឬតម្រៀបបានទេ។", en: "The letters are right but were typed in a different order than standard Khmer encoding. It can look correct yet fail to search, sort or match.")
         case .variant:
-            "The Chuon Nath dictionary spells this word differently — often ្ដ where keyboards type ្ត, or ឱ for ឲ."
+            localized(km: "វចនានុក្រមសម្តេចជួន ណាត សរសេរពាក្យនេះខុសគ្នា — ជាញឹកញាប់ ្ដ ជំនួស ្ត ឬ ឱ ជំនួស ឲ។", en: "The Chuon Nath dictionary spells this word differently — often ្ដ where keyboards type ្ត, or ឱ for ឲ.")
         }
     }
 }
@@ -204,10 +207,10 @@ private struct IssueRow: View {
             // Khmer subscripts hang well below the baseline; leave them room.
             VStack(alignment: .leading, spacing: 5) {
                 Text(issue.word)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.app(size: 14, weight: .medium))
                     .lineLimit(1)
                 Text(issue.suggestions.first.map { "→ \($0)" } ?? issue.kind.title)
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -250,25 +253,25 @@ private struct IssueDetail: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(issue.word)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.app(size: 19, weight: .semibold))
                         .textSelection(.enabled)
                     Label(issue.kind.title, systemImage: "exclamationmark.circle.fill")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.app(size: 11, weight: .medium))
                         .foregroundStyle(issue.kind.color)
                     Text(issue.kind.explanation)
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if issue.suggestions.isEmpty {
-                    Text("No close matches in the dictionary.")
-                        .font(.system(size: 12))
+                    Text(localized(km: "គ្មានពាក្យស្រដៀងក្នុងវចនានុក្រមទេ។", en: "No close matches in the dictionary."))
+                        .font(.app(size: 12))
                         .foregroundStyle(.secondary)
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Replace with")
-                            .font(.system(size: 10, weight: .semibold))
+                        Text(localized(km: "ជំនួសដោយ", en: "Replace with"))
+                            .font(.app(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .textCase(.uppercase)
                         ForEach(issue.suggestions, id: \.self) { suggestion in
@@ -282,13 +285,13 @@ private struct IssueDetail: View {
                 }
 
                 HStack(spacing: 12) {
-                    Button("Add to Dictionary") { onLearn(issue) }
-                        .help("Stop flagging this word, now and in future")
-                    Button("Ignore") { onIgnore(issue) }
-                        .help("Stop flagging this word until the app quits")
+                    Button(localized(km: "បន្ថែមទៅវចនានុក្រម", en: "Add to Dictionary")) { onLearn(issue) }
+                        .help(localized(km: "ឈប់ដាក់សញ្ញាកំហុសពាក្យនេះ ទាំងពេលនេះ និងពេលក្រោយ", en: "Stop flagging this word, now and in future"))
+                    Button(localized(km: "រំលង", en: "Ignore")) { onIgnore(issue) }
+                        .help(localized(km: "ឈប់ដាក់សញ្ញាកំហុសពាក្យនេះរហូតដល់បិទកម្មវិធី", en: "Stop flagging this word until the app quits"))
                 }
                 .buttonStyle(.borderless)
-                .font(.system(size: 12))
+                .font(.app(size: 12))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -307,22 +310,22 @@ private struct SuggestionButton: View {
         HStack(spacing: 6) {
             Button(action: onApply) {
                 Text(word)
-                    .font(.system(size: 15))
+                    .font(.app(size: 15))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Replace with \(word)")
-            .accessibilityLabel("Replace with \(word)")
+            .help(localized(km: "ជំនួសដោយ \(word)", en: "Replace with \(word)"))
+            .accessibilityLabel(localized(km: "ជំនួសដោយ \(word)", en: "Replace with \(word)"))
 
             Button(action: onLookUp) {
                 Image(systemName: "character.book.closed")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help("Look up \(word)")
-            .accessibilityLabel("Look up \(word)")
+            .help(localized(km: "ស្វែងរក \(word)", en: "Look up \(word)"))
+            .accessibilityLabel(localized(km: "ស្វែងរក \(word)", en: "Look up \(word)"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -343,18 +346,20 @@ private struct CompletionStrip: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: completion.isPrediction ? "text.append" : "text.cursor")
-                .font(.system(size: 10))
+                .font(.app(size: 10))
                 .foregroundStyle(.tertiary)
-                .help(completion.isPrediction ? "Words that often come next" : "Finish the word you're typing")
+                .help(completion.isPrediction
+                      ? localized(km: "ពាក្យដែលជាញឹកញាប់មកបន្ទាប់", en: "Words that often come next")
+                      : localized(km: "បំពេញពាក្យដែលអ្នកកំពុងវាយ", en: "Finish the word you're typing"))
             ForEach(Array(completion.words.enumerated()), id: \.offset) { index, word in
                 Button {
                     onChoose(word)
                 } label: {
                     HStack(spacing: 4) {
-                        Text(word).font(.system(size: 14))
+                        Text(word).font(.app(size: 14))
                         if index == 0 {
                             Text("⇥")
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(.app(size: 9, weight: .semibold))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -366,17 +371,17 @@ private struct CompletionStrip: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help(index == 0 ? "Tab to insert" : "Click to insert")
+                .help(index == 0 ? localized(km: "ចុច Tab ដើម្បីបញ្ចូល", en: "Tab to insert") : localized(km: "ចុចដើម្បីបញ្ចូល", en: "Click to insert"))
             }
             Spacer(minLength: 0)
-            Text("esc to hide")
-                .font(.system(size: 10))
+            Text(localized(km: "ចុច esc ដើម្បីលាក់", en: "esc to hide"))
+                .font(.app(size: 10))
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Color.primary.opacity(0.03))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Word suggestions")
+        .accessibilityLabel(localized(km: "ពាក្យណែនាំ", en: "Word suggestions"))
     }
 }

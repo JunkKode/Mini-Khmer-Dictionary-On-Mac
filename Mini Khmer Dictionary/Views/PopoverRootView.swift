@@ -8,54 +8,110 @@ import SwiftUI
 /// Switches the popover between looking words up, checking text and
 /// calculating.
 struct PopoverRootView: View {
-    @ObservedObject var dictionary: DictionaryModel
-    @ObservedObject var checker: SpellCheckModel
-    @ObservedObject var calculator: CalculatorModel
-    @ObservedObject var calendar: CalendarModel
+    let dictionary: DictionaryModel
+    @ObservedObject private var navigation = PopoverNavigation.shared
+    let checker: SpellCheckModel
+    let calculator: CalculatorModel
+    let calendar: CalendarModel
+    @ObservedObject private var localization = LocalizationManager.shared
     @AppStorage(AppTheme.storageKey) private var themeName = AppTheme.system.rawValue
+    /// Tabs are mounted on first visit and kept alive so switching back is instant.
+    @State private var mountedModes: Set<PopoverMode> = []
+    
+    static let size = CGSize(width: 620, height: 540)
     
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
                 ViewThatFits(in: .horizontal) {
-                    PopoverTabBar(selection: $dictionary.mode, labels: .full)
-                    PopoverTabBar(selection: $dictionary.mode, labels: .short)
-                    PopoverTabBar(selection: $dictionary.mode, labels: .icons)
+                    PopoverTabBar(selection: $navigation.mode, labels: .full)
+                    PopoverTabBar(selection: $navigation.mode, labels: .short)
+                    PopoverTabBar(selection: $navigation.mode, labels: .icons)
                 }
                 Spacer(minLength: 0)
-                themeMenu
+                HStack(spacing: 6) {
+                    languageMenu
+                    themeMenu
+                }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 7)
-            .help("⌘1 Check Spelling · ⌘2 Look Up · ⌘3 Calculator · ⌘4 Calendar · ⌘5 Currency · ⌘6 Khmer No. · ⌘7 Gold & Units · ⌘8 Loan · ⌘9 Date")
+            .help(localized("popover.tabs_help"))
             
             Divider()
             
-            switch dictionary.mode {
-                case .lookUp:
-                    DictionaryPopoverView(model: dictionary)
-                case .check:
-                    SpellCheckView(model: checker, onLookUp: dictionary.lookUp)
-                case .calculate:
-                    CalculatorView(model: calculator)
-                case .calendar:
-                    CalendarView(model: calendar, onCopy: calculator.copy)
-                        .overlay(alignment: .bottom) { copyToast }
-                case .currency, .number, .units, .loan, .date:
-                    if let tool = dictionary.mode.tool {
-                        ToolsView(tool: tool, onCopy: calculator.copy)
-                            .overlay(alignment: .bottom) { copyToast }
+            ZStack {
+                ForEach(PopoverMode.allCases, id: \.self) { mode in
+                    if mountedModes.contains(mode) || mode == navigation.mode {
+                        let isActive = mode == navigation.mode
+                        // Equatable on its mode only: switching tabs changes
+                        // the modifiers below, never the pages themselves, so
+                        // SwiftUI doesn't rebuild every page kept alive.
+                        TabPage(mode: mode, dictionary: dictionary, checker: checker, calculator: calculator, calendar: calendar)
+                            .equatable()
+                            .environment(\.isActiveTab, isActive)
+                            .opacity(isActive ? 1 : 0)
+                            .allowsHitTesting(isActive)
+                            .accessibilityHidden(!isActive)
+                            .zIndex(isActive ? 1 : 0)
                     }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            mountedModes.insert(navigation.mode)
+        }
+        .onChange(of: navigation.mode) { newMode in
+            mountedModes.insert(newMode)
+            // Keep hidden editors from swallowing keystrokes on the newly active tab.
+            if let window = NSApp.keyWindow, window.firstResponder is NSText {
+                window.makeFirstResponder(nil)
+            }
+            switch newMode {
+                case .lookUp: dictionary.requestSearchFocus()
+                case .check: checker.requestFocus()
+                case .calculate: calculator.requestFocus()
+                case .calendar, .currency, .number, .units, .loan, .date: break
             }
         }
-        .frame(width: 620, height: 540)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
-    
+
+    private var languageMenu: some View {
+        Menu {
+            Picker(localized("menu.language"), selection: Binding(
+                get: { localization.language },
+                set: { AppLanguage.choose($0) }
+            )) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.displayName).tag(language)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Text(localization.language == .khmer ? "ខ្មែរ" : "EN")
+                .font(.app(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(Color.primary.opacity(0.07))
+                )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("\(localized(km: "ភាសា៖", en: "Language:")) \(localization.language.nativeName)")
+        .accessibilityLabel(localized("menu.language"))
+    }
+
     private var themeMenu: some View {
         Menu {
-            Picker("Appearance", selection: Binding(
+            Picker(localized("menu.appearance"), selection: Binding(
                 get: { AppTheme(rawValue: themeName) ?? .system },
                 set: { AppTheme.choose($0); themeName = $0.rawValue }
             )) {
@@ -70,19 +126,67 @@ struct PopoverRootView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Appearance: \((AppTheme(rawValue: themeName) ?? .system).title)")
-        .accessibilityLabel("Appearance")
+        .help(localized("popover.appearance_help_format", (AppTheme(rawValue: themeName) ?? .system).title))
+        .accessibilityLabel(localized("menu.appearance"))
     }
     
-    @ViewBuilder
-    private var copyToast: some View {
+}
+
+/// One page of the popover. Compared by mode alone (the models are the same
+/// objects for the life of the app), so a tab switch doesn't re-run it.
+private struct TabPage: View, Equatable {
+    let mode: PopoverMode
+    let dictionary: DictionaryModel
+    let checker: SpellCheckModel
+    let calculator: CalculatorModel
+    let calendar: CalendarModel
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.mode == rhs.mode }
+
+    var body: some View {
+        switch mode {
+            case .lookUp:
+                DictionaryPopoverView(model: dictionary)
+            case .check:
+                SpellCheckView(model: checker, onLookUp: dictionary.lookUp)
+            case .calculate:
+                CalculatorView(model: calculator)
+            case .calendar:
+                CalendarView(model: calendar, onCopy: calculator.copy)
+                    .overlay(alignment: .bottom) { CopyToastOverlay(calculator: calculator) }
+            case .currency, .number, .units, .loan, .date:
+                if let tool = mode.tool {
+                    ToolsView(tool: tool, onCopy: calculator.copy)
+                        .overlay(alignment: .bottom) { CopyToastOverlay(calculator: calculator) }
+                }
+        }
+    }
+}
+
+/// Whether the page is the one showing. Hidden pages stay mounted; anything
+/// animating on its own reads this to stop while out of sight.
+extension EnvironmentValues {
+    var isActiveTab: Bool {
+        get { self[IsActiveTabKey.self] }
+        set { self[IsActiveTabKey.self] = newValue }
+    }
+}
+
+private struct IsActiveTabKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+private struct CopyToastOverlay: View {
+    @ObservedObject var calculator: CalculatorModel
+
+    var body: some View {
         if let copied = calculator.copiedText {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text("Copied").foregroundStyle(.secondary)
+                Text(localized("common.copied")).foregroundStyle(.secondary)
                 Text(copied).fontWeight(.medium).lineLimit(1)
             }
-            .font(.system(size: 12))
+            .font(.app(size: 12))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(.regularMaterial, in: Capsule())
@@ -108,6 +212,7 @@ struct PopoverTabBar: View {
     
     @Namespace private var highlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appLanguage) private var appLanguage
     
     var body: some View {
         HStack(spacing: 2) {
@@ -118,14 +223,14 @@ struct PopoverTabBar: View {
         .padding(2)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
         .fixedSize()
+        // Animate only the sliding pill inside the tab bar, not the tab content swap.
+        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85), value: selection)
     }
     
     private func tab(_ mode: PopoverMode) -> some View {
         let isSelected = mode == selection
         return Button {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) {
-                selection = mode
-            }
+            selection = mode
         } label: {
             Group {
                 switch labels {
@@ -134,7 +239,7 @@ struct PopoverTabBar: View {
                     case .icons: Image(systemName: mode.icon)
                 }
             }
-            .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+            .font(.app(size: 12, weight: isSelected ? .semibold : .regular))
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .padding(.horizontal, labels == .icons ? 9 : 8)
             .padding(.vertical, 4)

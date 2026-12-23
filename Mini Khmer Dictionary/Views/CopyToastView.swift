@@ -13,13 +13,15 @@ struct CopyToastView: View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
-            Text(notice.includesDefinition ? "Copied entry" : "Copied")
+            Text(notice.includesDefinition
+                 ? localized(km: "បានចម្លងទាំងអស់", en: "Copied entry")
+                 : localized("common.copied"))
                 .foregroundStyle(.secondary)
             Text(notice.word)
                 .fontWeight(.medium)
                 .lineLimit(1)
         }
-        .font(.system(size: 12))
+        .font(.app(size: 12))
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(.regularMaterial, in: Capsule())

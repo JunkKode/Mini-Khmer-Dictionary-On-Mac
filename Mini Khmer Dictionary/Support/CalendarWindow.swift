@@ -24,6 +24,11 @@ final class CalendarWindowController: NSObject, NSWindowDelegate {
                 self?.window?.appearance = AppTheme.current.appearance
             }
         }
+        NotificationCenter.default.addObserver(forName: AppLanguage.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.window?.title = localized("window.calendar")
+            }
+        }
     }
 
     func show(selecting day: CalendarDay? = nil) {
@@ -43,9 +48,10 @@ final class CalendarWindowController: NSObject, NSWindowDelegate {
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(
             rootView: FullCalendarWindowView(calendar: calendar, calculator: calculator)
+                .appLocalized()
         )
         let window = NSWindow(contentViewController: hosting)
-        window.title = "Khmer Calendar"
+        window.title = localized("window.calendar")
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.setContentSize(NSSize(width: 820, height: 580))
@@ -65,8 +71,8 @@ final class CalendarWindowController: NSObject, NSWindowDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self, let window = self.window, event.window === window else { return false }
-                if event.keyCode == 53 {  // escape closes the window
-                    window.close()
+                if event.keyCode == 53 {  // escape clears the plan and suggestions, then closes the window
+                    if !self.calendar.handleEscape() { window.close() }
                     return true
                 }
                 return self.calendar.handleKeyDown(event)
@@ -86,6 +92,7 @@ final class CalendarWindowController: NSObject, NSWindowDelegate {
 private struct FullCalendarWindowView: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var calculator: CalculatorModel
+    @Environment(\.appLanguage) private var appLanguage
 
     var body: some View {
         CalendarView(model: calendar, onCopy: calculator.copy, isStandalone: true)
@@ -94,10 +101,10 @@ private struct FullCalendarWindowView: View {
                 if let copied = calculator.copiedText {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        Text("Copied").foregroundStyle(.secondary)
+                        Text(localized("common.copied")).foregroundStyle(.secondary)
                         Text(copied).fontWeight(.medium).lineLimit(1)
                     }
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(.regularMaterial, in: Capsule())

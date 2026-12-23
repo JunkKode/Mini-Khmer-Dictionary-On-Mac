@@ -13,9 +13,9 @@ enum DictionaryStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
             case .databaseMissing:
-                "The bundled dictionary database could not be found."
+                localized(km: "រកមិនឃើញមូលដ្ឋានទិន្នន័យវចនានុក្រមដែលភ្ជាប់មកជាមួយទេ។", en: "The bundled dictionary database could not be found.")
             case .sqlite(let message):
-                "The dictionary database could not be read: \(message)"
+                localized(km: "មិនអាចអានមូលដ្ឋានទិន្នន័យវចនានុក្រមបានទេ៖ \(message)", en: "The dictionary database could not be read: \(message)")
         }
     }
 }

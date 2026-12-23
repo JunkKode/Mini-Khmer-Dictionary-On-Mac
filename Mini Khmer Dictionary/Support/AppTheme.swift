@@ -16,9 +16,9 @@ enum AppTheme: String, CaseIterable, Identifiable {
     
     var title: String {
         switch self {
-            case .system: "Match System"
-            case .light: "Light"
-            case .dark: "Dark"
+            case .system: localized("theme.system")
+            case .light: localized("theme.light")
+            case .dark: localized("theme.dark")
         }
     }
     

@@ -21,12 +21,13 @@ final class ClipboardPanelController {
         floating = FloatingPanelController(
             width: ClipboardHistoryView.width,
             height: ClipboardHistoryView.height,
-            accessibilityLabel: "Clipboard history"
+            accessibilityLabel: localized("menu.clipboard_history")
         ) { [state, history, weak self] in
             ClipboardHistoryView(
                 state: state,
                 history: history,
                 onChoose: { item, plainText in self?.choose(item, plainText: plainText) },
+                onChooseText: { item, text in self?.choose(item, plainText: true, text: text) },
                 onOpenSettings: {
                     self?.close()
                     onOpenSettings()
@@ -62,8 +63,8 @@ final class ClipboardPanelController {
         isShown && history.keepsPopupOpen
     }
     
-    private func choose(_ item: ClipboardItem, plainText: Bool) {
-        history.write(item, plainText: plainText, moveToTop: !history.keepsPopupOpen)
+    private func choose(_ item: ClipboardItem, plainText: Bool, text: String? = nil) {
+        history.write(item, plainText: plainText, text: text, moveToTop: !history.keepsPopupOpen)
         if history.keepsPopupOpen {
             // Stay on screen for the next item, but let the paste land in the
             // app the user was typing in.
@@ -71,8 +72,12 @@ final class ClipboardPanelController {
         } else {
             close()
         }
-        // Without the permission the item is only copied; the footer says so.
-        guard SelectionReader.hasPermission else { return }
+        // Press ⌘V whatever the permission check says: if macOS really hasn't
+        // allowed it, the key press is dropped and the item stays copied
+        // (the footer says so). Ask for the permission when it's missing.
+        if !SelectionReader.hasPermission {
+            SelectionReader.requestPermission()
+        }
         Task {
             await SelectionReader.waitForModifierRelease()
             // Let the app that was in front take the keyboard back first.

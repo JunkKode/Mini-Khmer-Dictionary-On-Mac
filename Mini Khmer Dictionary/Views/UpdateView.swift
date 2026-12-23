@@ -55,13 +55,13 @@ struct UpdateView: View {
 
     private var checkingView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Checking for Updates…")
-                .font(.headline)
+            Text(localized(km: "កំពុងពិនិត្យមើលបច្ចុប្បន្នភាព…", en: "Checking for Updates…"))
+                .font(.appHeadline)
             ProgressView()
                 .progressViewStyle(.linear)
             HStack {
                 Spacer()
-                Button("Cancel") { onClose() }
+                Button(appTitle: localized("common.cancel")) { onClose() }
                     .keyboardShortcut(.cancelAction)
             }
         }
@@ -72,16 +72,16 @@ struct UpdateView: View {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
-                Text("You're up to date!")
-                    .font(.headline)
+                Text(localized(km: "កម្មវិធីរបស់អ្នកទាន់សម័យហើយ!", en: "You're up to date!"))
+                    .font(.appHeadline)
             }
-            Text("Mini Khmer Dictionary \(updater.currentVersion) is currently the newest version available.")
-                .font(.callout)
+            Text(localized(km: "វចនានុក្រមខ្មែរខ្នាតតូច \(updater.currentVersion) ជាកំណែចុងក្រោយបង្អស់។", en: "Mini Khmer Dictionary \(updater.currentVersion) is currently the newest version available."))
+                .font(.appCallout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("OK") { onClose() }
+                Button(appTitle: localized("common.ok")) { onClose() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 4)
@@ -90,23 +90,23 @@ struct UpdateView: View {
 
     private func availableView(_ release: AppRelease) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("A new version of Mini Khmer Dictionary is available!")
-                .font(.headline)
+            Text(localized(km: "មានកំណែថ្មីនៃវចនានុក្រមខ្មែរខ្នាតតូច!", en: "A new version of Mini Khmer Dictionary is available!"))
+                .font(.appHeadline)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(availableSubtitle(for: release))
-                .font(.callout)
+                .font(.appCallout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if !release.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Release Notes")
-                        .font(.caption.weight(.semibold))
+                    Text(localized(km: "កំណត់ចំណាំកំណែថ្មី", en: "Release Notes"))
+                        .font(.app(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                     ScrollView {
                         Text(release.notes)
-                            .font(.system(size: 12))
+                            .font(.app(size: 12))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
                             .padding(8)
@@ -124,20 +124,22 @@ struct UpdateView: View {
             }
 
             HStack(spacing: 8) {
-                Button("Skip This Version") {
+                Button(localized(km: "រំលងកំណែនេះ", en: "Skip This Version")) {
                     updater.skipVersion(release.version)
                     onClose()
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
-                .font(.callout)
+                .font(.appCallout)
 
                 Spacer()
 
-                Button("Later") { onClose() }
+                Button(appTitle: localized(km: "ពេលក្រោយ", en: "Later")) { onClose() }
                     .keyboardShortcut(.cancelAction)
 
-                Button(release.downloadURL != nil ? "Download Update" : "View Release") {
+                Button(appTitle: release.downloadURL != nil
+                       ? localized(km: "ទាញយកបច្ចុប្បន្នភាព", en: "Download Update")
+                       : localized(km: "មើលកំណែថ្មី", en: "View Release")) {
                     updater.download(release)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -149,28 +151,30 @@ struct UpdateView: View {
 
     private func downloadingView(_ release: AppRelease, received: Int64, total: Int64) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Downloading Version \(release.version)…")
-                .font(.headline)
+            Text(localized(km: "កំពុងទាញយកកំណែ \(release.version)…", en: "Downloading Version \(release.version)…"))
+                .font(.appHeadline)
 
             if total > 0 {
                 ProgressView(value: Double(received), total: Double(total))
                     .progressViewStyle(.linear)
-                Text("\(Self.formatBytes(received)) of \(Self.formatBytes(total))")
-                    .font(.caption)
+                Text(localized(km: "\(Self.formatBytes(received)) នៃ \(Self.formatBytes(total))", en: "\(Self.formatBytes(received)) of \(Self.formatBytes(total))"))
+                    .font(.appCaption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } else {
                 ProgressView()
                     .progressViewStyle(.linear)
-                Text(received > 0 ? "\(Self.formatBytes(received)) downloaded" : "Starting download…")
-                    .font(.caption)
+                Text(received > 0
+                     ? localized(km: "បានទាញយក \(Self.formatBytes(received))", en: "\(Self.formatBytes(received)) downloaded")
+                     : localized(km: "កំពុងចាប់ផ្តើមទាញយក…", en: "Starting download…"))
+                    .font(.appCaption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
 
             HStack {
                 Spacer()
-                Button("Cancel") { updater.cancelDownload() }
+                Button(appTitle: localized("common.cancel")) { updater.cancelDownload() }
                     .keyboardShortcut(.cancelAction)
             }
             .padding(.top, 2)
@@ -182,29 +186,29 @@ struct UpdateView: View {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle.fill")
                     .foregroundStyle(Color.accentColor)
-                Text("Ready to Install Version \(release.version)")
-                    .font(.headline)
+                Text(localized(km: "រួចរាល់ដើម្បីដំឡើងកំណែ \(release.version)", en: "Ready to Install Version \(release.version)"))
+                    .font(.appHeadline)
             }
 
-            Text("The update has finished downloading. Click Install & Relaunch to install version \(release.version) automatically and restart Mini Khmer Dictionary.")
-                .font(.callout)
+            Text(localized(km: "បានទាញយកបច្ចុប្បន្នភាពរួចរាល់។ ចុច ដំឡើង និងបើកឡើងវិញ ដើម្បីដំឡើងកំណែ \(release.version) ដោយស្វ័យប្រវត្តិ និងចាប់ផ្តើមវចនានុក្រមខ្មែរខ្នាតតូចឡើងវិញ។", en: "The update has finished downloading. Click Install & Relaunch to install version \(release.version) automatically and restart Mini Khmer Dictionary."))
+                .font(.appCallout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {
-                Button("Show in Finder") {
+                Button(localized(km: "បង្ហាញក្នុង Finder", en: "Show in Finder")) {
                     updater.revealDownloadedInstaller()
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
-                .font(.callout)
+                .font(.appCallout)
 
                 Spacer()
 
-                Button("Later") { onClose() }
+                Button(appTitle: localized(km: "ពេលក្រោយ", en: "Later")) { onClose() }
                     .keyboardShortcut(.cancelAction)
 
-                Button("Install & Relaunch") {
+                Button(appTitle: localized(km: "ដំឡើង និងបើកឡើងវិញ", en: "Install & Relaunch")) {
                     updater.installUpdate()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -216,12 +220,12 @@ struct UpdateView: View {
 
     private func installingView(_ release: AppRelease) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Installing Version \(release.version)…")
-                .font(.headline)
+            Text(localized(km: "កំពុងដំឡើងកំណែ \(release.version)…", en: "Installing Version \(release.version)…"))
+                .font(.appHeadline)
             ProgressView()
                 .progressViewStyle(.linear)
-            Text("Extracting, verifying, and relaunching Mini Khmer Dictionary…")
-                .font(.callout)
+            Text(localized(km: "កំពុងស្រង់ឯកសារ ផ្ទៀងផ្ទាត់ និងបើកវចនានុក្រមខ្មែរខ្នាតតូចឡើងវិញ…", en: "Extracting, verifying, and relaunching Mini Khmer Dictionary…"))
+                .font(.appCallout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -232,20 +236,20 @@ struct UpdateView: View {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                Text("Update Check Failed")
-                    .font(.headline)
+                Text(localized(km: "ការពិនិត្យបច្ចុប្បន្នភាពបរាជ័យ", en: "Update Check Failed"))
+                    .font(.appHeadline)
             }
 
             Text(message)
-                .font(.callout)
+                .font(.appCallout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {
                 Spacer()
-                Button("Close") { onClose() }
+                Button(appTitle: localized(km: "បិទ", en: "Close")) { onClose() }
                     .keyboardShortcut(.cancelAction)
-                Button("Try Again") {
+                Button(appTitle: localized(km: "ព្យាយាមម្តងទៀត", en: "Try Again")) {
                     updater.checkForUpdates(userInitiated: true)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -257,7 +261,10 @@ struct UpdateView: View {
     // MARK: - Formatting
 
     private func availableSubtitle(for release: AppRelease) -> String {
-        var text = "Version \(release.version) is available — you have \(updater.currentVersion)."
+        var text = localized(
+            km: "មានកំណែ \(release.version) — អ្នកកំពុងប្រើកំណែ \(updater.currentVersion)។",
+            en: "Version \(release.version) is available — you have \(updater.currentVersion)."
+        )
         if let size = release.assetSize, size > 0 {
             text += " (\(Self.formatBytes(size)))"
         }

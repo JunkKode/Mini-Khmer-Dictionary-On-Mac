@@ -39,7 +39,7 @@ struct ToolsView: View {
 /// Reads what was typed in a Tools field: a number or an expression, with
 /// thousands separators or Khmer digits.
 enum ToolsInput {
-    private static let engine = FormulaEngine()
+    static let engine = FormulaEngine()
     
     static func number(_ text: String) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -67,7 +67,7 @@ private struct SectionLabel: View {
     
     var body: some View {
         Text(title)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.app(size: 10, weight: .semibold))
             .foregroundStyle(.secondary)
             .textCase(.uppercase)
     }
@@ -89,7 +89,7 @@ struct CurrencyFlag: View {
                 ZStack {
                     Circle().fill(tint.opacity(0.18))
                     Text(currency.symbol)
-                        .font(.system(size: size * (currency.symbol.count > 1 ? 0.36 : 0.5), weight: .semibold, design: .rounded))
+                        .font(.app(size: size * (currency.symbol.count > 1 ? 0.36 : 0.5), weight: .semibold, design: .rounded))
                         .foregroundStyle(tint)
                         .minimumScaleFactor(0.5)
                 }
@@ -127,17 +127,17 @@ private struct ResultRow: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
-                    .font(.system(size: 12, weight: emphasized ? .semibold : .regular))
+                    .font(.app(size: 12, weight: emphasized ? .semibold : .regular))
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 10))
+                        .font(.app(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             Text(value)
-                .font(.system(size: emphasized ? 15 : 13, weight: emphasized ? .semibold : .medium, design: .rounded))
+                .font(.app(size: emphasized ? 15 : 13, weight: emphasized ? .semibold : .medium, design: .rounded))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
@@ -147,13 +147,13 @@ private struct ResultRow: View {
                 onCopy(value)
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .opacity(isHovered ? 1 : 0.35)
-            .help("Copy \(value)")
-            .accessibilityLabel("Copy \(label)")
+            .help(localized(km: "ចម្លង \(value)", en: "Copy \(value)"))
+            .accessibilityLabel(localized(km: "ចម្លង \(label)", en: "Copy \(label)"))
         }
         .padding(.vertical, 5)
         .padding(.horizontal, 8)
@@ -174,7 +174,7 @@ private struct NumberField: View {
     var body: some View {
         TextField(title, text: $text)
             .textFieldStyle(.roundedBorder)
-            .font(.system(size: 13, design: .rounded))
+            .font(.app(size: 13, design: .rounded))
             .monospacedDigit()
             .frame(width: width)
     }
@@ -184,6 +184,7 @@ private struct NumberField: View {
 
 @MainActor
 private final class RatesModel: ObservableObject {
+    static let shared = RatesModel()
     @Published private(set) var rates: [String: Double] = [:]
     @Published private(set) var updated: Date?
     @Published private(set) var source: String?
@@ -220,7 +221,7 @@ private final class RatesModel: ObservableObject {
             store.apply(latest.rates, updated: latest.updated, source: "open.er-api.com")
             reload()
         } catch {
-            fetchError = (error as? LocalizedError)?.errorDescription ?? "Couldn't reach the exchange-rate service. Check your connection; your current rates are unchanged."
+            fetchError = (error as? LocalizedError)?.errorDescription ?? localized(km: "មិនអាចភ្ជាប់ទៅសេវាអត្រាប្តូរប្រាក់បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត; អត្រាបច្ចុប្បន្នមិនផ្លាស់ប្តូរទេ។", en: "Couldn't reach the exchange-rate service. Check your connection; your current rates are unchanged.")
         }
     }
 }
@@ -230,7 +231,7 @@ private final class RatesModel: ObservableObject {
 struct CurrencyTool: View {
     let onCopy: (String) -> Void
     
-    @StateObject private var rates = RatesModel()
+    @ObservedObject private var rates = RatesModel.shared
     @AppStorage("currencyAmount") private var amountText = "100"
     @AppStorage("currencyFrom") private var from = "USD"
     @AppStorage("currencyShown") private var shownList = "KHR,USD,THB,VND,EUR,CNY,JPY,KRW"
@@ -271,7 +272,7 @@ struct CurrencyTool: View {
     /// or a sum that names its own currencies.
     private var dollars: Double? {
         if let expression = ExchangeRates.shared.dollarExpression(from: amountText),
-           let value = try? FormulaEngine().calculate(expression).value?.asNumber() {
+           let value = try? ToolsInput.engine.calculate(expression).value?.asNumber() {
             return value
         }
         guard let amount = ToolsInput.number(amountText), let rate = rates.rates[from] else { return nil }
@@ -301,21 +302,31 @@ struct CurrencyTool: View {
         )
     }
     
+    private static var cachedFormatters: [Int: NumberFormatter] = [:]
+
     private static func formatted(
         _ value: Double,
         minimumFractionDigits: Int,
         maximumFractionDigits: Int,
         grouped: Bool = true
     ) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.numberStyle = .decimal
-        // The POSIX locale has no thousands separator of its own.
-        formatter.usesGroupingSeparator = grouped
-        formatter.groupingSeparator = ","
-        formatter.groupingSize = 3
-        formatter.minimumFractionDigits = minimumFractionDigits
-        formatter.maximumFractionDigits = maximumFractionDigits
+        let key = (minimumFractionDigits << 8) | (maximumFractionDigits << 1) | (grouped ? 1 : 0)
+        let formatter: NumberFormatter
+        if let cached = cachedFormatters[key] {
+            formatter = cached
+        } else {
+            let f = NumberFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.numberStyle = .decimal
+            // The POSIX locale has no thousands separator of its own.
+            f.usesGroupingSeparator = grouped
+            f.groupingSeparator = ","
+            f.groupingSize = 3
+            f.minimumFractionDigits = minimumFractionDigits
+            f.maximumFractionDigits = maximumFractionDigits
+            cachedFormatters[key] = f
+            formatter = f
+        }
         return formatter.string(from: NSNumber(value: value)) ?? ""
     }
     
@@ -361,15 +372,17 @@ struct CurrencyTool: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Text(isMixed ? "Adding up mixed currencies in \(from) — numbers without a currency are multipliers." : "Type in any currency · $12 + 5000៛ works too")
-                        .font(.system(size: 11))
+                    Text(isMixed
+                         ? localized(km: "កំពុងបូករូបិយប័ណ្ណចម្រុះជា \(from) — លេខគ្មានសញ្ញារូបិយប័ណ្ណគឺជាមេគុណ។", en: "Adding up mixed currencies in \(from) — numbers without a currency are multipliers.")
+                         : localized(km: "វាយក្នុងរូបិយប័ណ្ណណាមួយ · $12 + 5000៛ ក៏ដំណើរការដែរ", en: "Type in any currency · $12 + 5000៛ works too"))
+                        .font(.app(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                     Spacer(minLength: 6)
-                    Toggle("Round riel to ៛100", isOn: $roundRiel)
+                    Toggle(localized(km: "បង្គត់ប្រាក់រៀលត្រឹម ៛100", en: "Round riel to ៛100"), isOn: $roundRiel)
                         .toggleStyle(.checkbox)
                         .controlSize(.small)
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                     currencyMenu
                 }
                 
@@ -444,8 +457,8 @@ struct CurrencyTool: View {
                         get: { currency.code },
                         set: { replace(currency.code, with: $0) }
                     ), showsFlag: false)
-                    Text(currency.name)
-                        .font(.system(size: 10))
+                    Text(currency.localizedName)
+                        .font(.app(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -456,7 +469,7 @@ struct CurrencyTool: View {
                 dragging = currency.code
                 return NSItemProvider(object: currency.code as NSString)
             }
-            .help("Drag to reorder · right-click to delete")
+            .help(localized(km: "អូសដើម្បីរៀបលំដាប់ · ចុចកណ្តុរស្តាំដើម្បីលុប", en: "Drag to reorder · right-click to delete"))
             
             Spacer(minLength: 6)
             
@@ -501,16 +514,16 @@ struct CurrencyTool: View {
                     ))
                     .onSubmit { endEditing() }
                     .textFieldStyle(.plain)
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
+                    .font(.app(size: 19, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .focused($focused, equals: currency.code)
                     .opacity(isEditing ? 1 : 0)
-                    .accessibilityLabel("Amount in \(currency.name)")
+                    .accessibilityLabel(localized(km: "ចំនួនទឹកប្រាក់ជា \(currency.localizedName)", en: "Amount in \(currency.name)"))
                     
                     if !isEditing {
                         Text(shownAmount.isEmpty ? "0" : shownAmount)
-                            .font(.system(size: 19, weight: .semibold, design: .rounded))
+                            .font(.app(size: 19, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(shownAmount.isEmpty ? Color.secondary : Color.primary)
                             .lineLimit(1)
@@ -524,7 +537,7 @@ struct CurrencyTool: View {
                 
                 if let typedPreview {
                     Text(typedPreview)
-                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .font(.app(size: 12.5, weight: .medium, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -532,12 +545,12 @@ struct CurrencyTool: View {
                         .contentTransition(.numericText())
                         .animation(digitSpring, value: typedPreview)
                         .transition(.opacity.combined(with: .move(edge: .top)))
-                        .accessibilityLabel("Reads \(typedPreview)")
+                        .accessibilityLabel(localized(km: "អានថា \(typedPreview)", en: "Reads \(typedPreview)"))
                 }
                 
                 let subtitleText = subtitle(for: currency, isBase: isBase, rate: rate)
                 Text(subtitleText)
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -549,11 +562,11 @@ struct CurrencyTool: View {
             Button {
                 if let amount = amount(in: currency) { onCopy(currency.format(amount)) }
             } label: {
-                Image(systemName: "doc.on.doc").font(.system(size: 11))
+                Image(systemName: "doc.on.doc").font(.app(size: 11))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Copy the amount in \(currency.code)")
+            .help(localized(km: "ចម្លងចំនួនជា \(currency.code)", en: "Copy the amount in \(currency.code)"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -569,13 +582,13 @@ struct CurrencyTool: View {
         .onTapGesture { focused = currency.code }
         .animation(.easeOut(duration: 0.15), value: isActive)
         .contextMenu {
-            Button("Copy \(currency.code) Amount") {
+            Button(localized(km: "ចម្លងចំនួន \(currency.code)", en: "Copy \(currency.code) Amount")) {
                 if let amount = amount(in: currency) { onCopy(currency.format(amount)) }
             }
-            Button("Move to Top") { moveToTop(currency.code) }
+            Button(localized(km: "ផ្លាស់ទីទៅលើបង្អស់", en: "Move to Top")) { moveToTop(currency.code) }
                 .disabled(shown.first?.code == currency.code)
             Divider()
-            Button("Delete \(currency.code)") { remove(currency.code) }
+            Button(localized(km: "លុប \(currency.code)", en: "Delete \(currency.code)")) { remove(currency.code) }
                 .disabled(shown.count <= 1)
         }
     }
@@ -607,7 +620,7 @@ struct CurrencyTool: View {
                let words = KhmerNumbers.moneyWords(for: amount, currency: currency) {
                 return words
             }
-            return "Converting from \(currency.code)"
+            return localized(km: "បម្លែងពី \(currency.code)", en: "Converting from \(currency.code)")
         }
         guard let rate else { return "" }
         return "1 \(from) → \(ToolsInput.format(rate, digits: 4)) \(currency.code)"
@@ -650,29 +663,29 @@ struct CurrencyTool: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.app(size: 9, weight: .semibold))
                             .rotationEffect(.degrees(showsRates ? 90 : 0))
-                        SectionLabel("Exchange rates")
+                        SectionLabel(localized(km: "អត្រាប្តូរប្រាក់", en: "Exchange rates"))
                     }
                 }
                 .buttonStyle(.plain)
                 
                 Text(rateStatus)
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
                 if rates.isFetching {
                     ProgressView().controlSize(.small)
                 }
-                Button("Update Online") { Task { await rates.fetch() } }
+                Button(appTitle: localized(km: "ធ្វើបច្ចុប្បន្នភាពតាមអ៊ីនធឺណិត", en: "Update Online"), size: 11) { Task { await rates.fetch() } }
                     .controlSize(.small)
                     .disabled(rates.isFetching)
-                    .help("Fetch today's market rates (from open.er-api.com, no account needed)")
+                    .help(localized(km: "ទាញយកអត្រាទីផ្សារថ្ងៃនេះ (ពី open.er-api.com មិនត្រូវការគណនី)", en: "Fetch today's market rates (from open.er-api.com, no account needed)"))
             }
             if let error = rates.fetchError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.orange)
             }
             if showsRates {
@@ -681,12 +694,12 @@ struct CurrencyTool: View {
                         RateRow(currency: currency, rate: rates.rates[currency.code] ?? 0) { rates.set($0, for: currency.code) }
                     }
                     HStack {
-                        Text("Market rates differ from the National Bank of Cambodia's official riel rate; set it by hand if you need that one.")
-                            .font(.system(size: 10))
+                        Text(localized(km: "អត្រាទីផ្សារអាចខុសពីអត្រាផ្លូវការរបស់ធនាគារជាតិនៃកម្ពុជា; អ្នកអាចកំណត់ដោយដៃប្រសិនបើត្រូវការ។", en: "Market rates differ from the National Bank of Cambodia's official riel rate; set it by hand if you need that one."))
+                            .font(.app(size: 10))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        Button("Reset") { rates.reset() }
+                        Button(appTitle: localized(km: "កំណត់ឡើងវិញ", en: "Reset"), size: 11) { rates.reset() }
                             .controlSize(.small)
                     }
                 }
@@ -698,10 +711,12 @@ struct CurrencyTool: View {
     private var rateStatus: String {
         let riel = rates.rates["KHR"].map { "1 USD = \(Currency.named("KHR")!.format($0))" } ?? ""
         guard let updated = rates.updated else {
-            return riel + (rates.source == nil ? " · starting rates" : " · set by hand")
+            return riel + (rates.source == nil
+                           ? localized(km: " · អត្រាដើម", en: " · starting rates")
+                           : localized(km: " · កំណត់ដោយដៃ", en: " · set by hand"))
         }
         let when = updated.formatted(date: .abbreviated, time: .shortened)
-        return riel + " · \(rates.source ?? "updated") \(when)"
+        return riel + " · \(rates.source ?? localized(km: "បានធ្វើបច្ចុប្បន្នភាព", en: "updated")) \(when)"
     }
 }
 
@@ -715,19 +730,19 @@ private struct RateRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("1 USD =")
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
-            TextField("Rate", text: $text)
+            TextField(localized(km: "អត្រា", en: "Rate"), text: $text)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(size: 12))
+                .font(.app(size: 12))
                 .monospacedDigit()
                 .frame(width: 110)
                 .focused($isFocused)
                 .onSubmit(commit)
                 .onChange(of: isFocused) { focused in if !focused { commit() } }
             CurrencyFlag(currency: currency, size: 16)
-            Text("\(currency.code) · \(currency.name)")
-                .font(.system(size: 11))
+            Text("\(currency.code) · \(currency.localizedName)")
+                .font(.app(size: 11))
             Spacer()
         }
         .onAppear { text = FormulaFormatter.plain(rate) }
@@ -752,31 +767,31 @@ private struct NumberTool: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Number")
-                NumberField(title: "1250000   or   ១២៥០០០០   or   25 * 1500", text: $text)
+                SectionLabel(localized(km: "លេខ", en: "Number"))
+                NumberField(title: localized(km: "1250000   ឬ   ១២៥០០០០   ឬ   25 * 1500", en: "1250000   or   ១២៥០០០០   or   25 * 1500"), text: $text)
             }
             if let value = ToolsInput.number(text) {
                 VStack(alignment: .leading, spacing: 2) {
-                    SectionLabel("Written out")
+                    SectionLabel(localized(km: "សរសេរជាអក្សរ", en: "Written out"))
                     if let words = KhmerNumbers.words(for: value) {
-                        ResultRow(label: "In words", value: words, emphasized: true, onCopy: onCopy)
+                        ResultRow(label: localized(km: "ជាអក្សរ", en: "In words"), value: words, emphasized: true, onCopy: onCopy)
                     }
-                    ResultRow(label: "Khmer digits", value: KhmerNumbers.digits(ToolsInput.format(value, digits: 6)), onCopy: onCopy)
+                    ResultRow(label: localized(km: "លេខខ្មែរ", en: "Khmer digits"), value: KhmerNumbers.digits(ToolsInput.format(value, digits: 6)), onCopy: onCopy)
                     if let riel = KhmerNumbers.moneyWords(for: value, currency: Currency.named("KHR")!) {
-                        ResultRow(label: "As riel", detail: Currency.named("KHR")!.format(value.rounded()), value: riel, onCopy: onCopy)
+                        ResultRow(label: localized(km: "ជាប្រាក់រៀល", en: "As riel"), detail: Currency.named("KHR")!.format(value.rounded()), value: riel, onCopy: onCopy)
                     }
                     if let dollars = KhmerNumbers.moneyWords(for: value, currency: Currency.named("USD")!) {
-                        ResultRow(label: "As dollars", detail: Currency.named("USD")!.format(value), value: dollars, onCopy: onCopy)
+                        ResultRow(label: localized(km: "ជាប្រាក់ដុល្លារ", en: "As dollars"), detail: Currency.named("USD")!.format(value), value: dollars, onCopy: onCopy)
                     }
-                    ResultRow(label: "Western digits", value: ToolsInput.format(value, digits: 6), onCopy: onCopy)
+                    ResultRow(label: localized(km: "លេខអារ៉ាប់", en: "Western digits"), value: ToolsInput.format(value, digits: 6), onCopy: onCopy)
                 }
-                Text("Below a million, amounts are counted in សែន (100,000) and ម៉ឺន (10,000), the way prices are said. Also in formulas: =KHMERWORDS(…), =KHMERMONEY(…, \"USD\").")
-                    .font(.system(size: 10))
+                Text(localized(km: "ក្រោមមួយលាន ចំនួនត្រូវបានរាប់ជា សែន (100,000) និង ម៉ឺន (10,000) តាមរបៀបអានតម្លៃ។ អាចប្រើក្នុងរូបមន្តផងដែរ៖ =KHMERWORDS(…), =KHMERMONEY(…, \"USD\")។", en: "Below a million, amounts are counted in សែន (100,000) and ម៉ឺន (10,000), the way prices are said. Also in formulas: =KHMERWORDS(…), =KHMERMONEY(…, \"USD\")."))
+                    .font(.app(size: 10))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !text.isEmpty {
-                Text("That isn't a number.")
-                    .font(.system(size: 12))
+                Text(localized(km: "នេះមិនមែនជាលេខទេ។", en: "That isn't a number."))
+                    .font(.app(size: 12))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -804,8 +819,8 @@ private struct UnitsTool: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Kind", selection: $category) {
-                    ForEach(MeasureCategory.allCases) { Text($0.title).tag($0) }
+                Picker(localized(km: "ប្រភេទ", en: "Kind"), selection: $category) {
+                    ForEach(MeasureCategory.allCases) { Text($0.localizedTitle).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -815,8 +830,8 @@ private struct UnitsTool: View {
                 }
                 
                 HStack(spacing: 8) {
-                    NumberField(title: "Amount", text: $text)
-                    Picker("From", selection: $fromID) {
+                    NumberField(title: localized(km: "ចំនួន", en: "Amount"), text: $text)
+                    Picker(localized(km: "ពី", en: "From"), selection: $fromID) {
                         ForEach(category.units) { unit in
                             Text("\(unit.khmerName) · \(unit.name)").tag(unit.id)
                         }
@@ -830,7 +845,7 @@ private struct UnitsTool: View {
                         ForEach(category.units.filter { $0.id != from.id }) { unit in
                             ResultRow(
                                 label: "\(unit.khmerName) · \(unit.name)",
-                                detail: unit.isTraditional ? "Traditional unit; sizes vary by place" : nil,
+                                detail: unit.isTraditional ? localized(km: "ខ្នាតប្រពៃណី; ទំហំអាចខុសគ្នាតាមតំបន់", en: "Traditional unit; sizes vary by place") : nil,
                                 value: ToolsInput.format(category.convert(value, from: from, to: unit), digits: 4),
                                 onCopy: onCopy
                             )
@@ -849,26 +864,26 @@ private struct UnitsTool: View {
     private func gold(grams: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
-            SectionLabel("Gold value")
+            SectionLabel(localized(km: "តម្លៃមាស", en: "Gold value"))
             HStack(spacing: 8) {
-                NumberField(title: "Price", text: $goldPriceText, width: 120)
-                Picker("Currency", selection: $goldCurrency) {
+                NumberField(title: localized(km: "តម្លៃ", en: "Price"), text: $goldPriceText, width: 120)
+                Picker(localized("tab.currency"), selection: $goldCurrency) {
                     Text("USD").tag("USD")
                     Text("KHR").tag("KHR")
                 }
                 .labelsHidden()
                 .frame(width: 72)
-                Picker("Per", selection: $goldPriceUnit) {
-                    Text("per ដំឡឹង").tag("damlung")
-                    Text("per ជី").tag("chi")
-                    Text("per troy ounce").tag("ozt")
+                Picker(localized(km: "ក្នុងមួយ", en: "Per"), selection: $goldPriceUnit) {
+                    Text(localized(km: "ក្នុង ១ ដំឡឹង", en: "per ដំឡឹង")).tag("damlung")
+                    Text(localized(km: "ក្នុង ១ ជី", en: "per ជី")).tag("chi")
+                    Text(localized(km: "ក្នុង ១ អោនមាស", en: "per troy ounce")).tag("ozt")
                 }
                 .labelsHidden()
                 .frame(width: 130)
             }
             let breakdown = GoldWeight.breakdown(grams: grams).map { "\(KhmerNumbers.digits(String($0.count)))\($0.unit)" }.joined(separator: " ")
             if !breakdown.isEmpty {
-                ResultRow(label: "Weight", detail: "\(ToolsInput.format(grams, digits: 4)) g", value: breakdown, onCopy: onCopy)
+                ResultRow(label: localized(km: "ទម្ងន់", en: "Weight"), detail: "\(ToolsInput.format(grams, digits: 4)) g", value: breakdown, onCopy: onCopy)
             }
             if let price = ToolsInput.number(goldPriceText), let currency = Currency.named(goldCurrency) {
                 let perDamlung: Double = switch goldPriceUnit {
@@ -876,15 +891,37 @@ private struct UnitsTool: View {
                     case "ozt": GoldWeight.damlungPrice(fromOuncePrice: price)
                     default: price
                 }
-                ResultRow(label: "Worth", value: currency.format(GoldWeight.value(grams: grams, pricePerDamlung: perDamlung)), emphasized: true, onCopy: onCopy)
+                ResultRow(label: localized(km: "តម្លៃសរុប", en: "Worth"), value: currency.format(GoldWeight.value(grams: grams, pricePerDamlung: perDamlung)), emphasized: true, onCopy: onCopy)
                 if goldPriceUnit == "ozt" {
-                    ResultRow(label: "Price per ដំឡឹង", value: currency.format(perDamlung), onCopy: onCopy)
+                    ResultRow(label: localized(km: "តម្លៃក្នុង ១ ដំឡឹង", en: "Price per ដំឡឹង"), value: currency.format(perDamlung), onCopy: onCopy)
                 }
             } else {
-                Text("Enter today's gold price to see what this weight is worth. 1 ដំឡឹង = 10 ជី = 37.5 g.")
-                    .font(.system(size: 10))
+                Text(localized(km: "បញ្ចូលតម្លៃមាសថ្ងៃនេះដើម្បីគណនាតម្លៃ។ 1 ដំឡឹង = 10 ជី = 37.5 g។", en: "Enter today's gold price to see what this weight is worth. 1 ដំឡឹង = 10 ជី = 37.5 g."))
+                    .font(.app(size: 10))
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+private extension MeasureCategory {
+    var localizedTitle: String {
+        switch self {
+            case .weight: localized(km: "ទម្ងន់ និងមាស", en: "Weight & gold")
+            case .length: localized(km: "ប្រវែង", en: "Length")
+            case .area: localized(km: "ផ្ទៃដី", en: "Area & land")
+            case .volume: localized(km: "មាឌ", en: "Volume")
+            case .temperature: localized(km: "សីតុណ្ហភាព", en: "Temperature")
+        }
+    }
+}
+
+private extension LoanMethod {
+    var localizedTitle: String {
+        switch self {
+            case .equalPayments: localized(km: "បង់ថេរប្រចាំខែ", en: "Equal payments")
+            case .equalPrincipal: localized(km: "បង់ថយចុះ", en: "Declining payments")
+            case .flat: localized(km: "ការប្រាក់ថេរ", en: "Flat rate")
         }
     }
 }
@@ -915,10 +952,10 @@ private struct LoanTool: View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
-                    label("Amount")
+                    label(localized(km: "ចំនួនទឹកប្រាក់", en: "Amount"))
                     HStack(spacing: 6) {
                         NumberField(title: "5000", text: $amountText, width: 130)
-                        Picker("Currency", selection: $currencyCode) {
+                        Picker(localized("tab.currency"), selection: $currencyCode) {
                             Text("USD").tag("USD")
                             Text("KHR").tag("KHR")
                             Text("THB").tag("THB")
@@ -928,50 +965,52 @@ private struct LoanTool: View {
                     }
                 }
                 GridRow {
-                    label("Interest")
+                    label(localized(km: "ការប្រាក់", en: "Interest"))
                     HStack(spacing: 6) {
                         NumberField(title: "1.5", text: $rateText, width: 70)
                         Text("%").foregroundStyle(.secondary)
-                        Picker("Per", selection: $ratePerMonth) {
-                            Text("per month").tag(true)
-                            Text("per year").tag(false)
+                        Picker(localized(km: "ក្នុងមួយ", en: "Per"), selection: $ratePerMonth) {
+                            Text(localized(km: "ក្នុងមួយខែ", en: "per month")).tag(true)
+                            Text(localized(km: "ក្នុងមួយឆ្នាំ", en: "per year")).tag(false)
                         }
                         .labelsHidden()
                         .frame(width: 110)
                     }
                 }
                 GridRow {
-                    label("Term")
+                    label(localized(km: "រយៈពេល", en: "Term"))
                     HStack(spacing: 6) {
                         NumberField(title: "24", text: $monthsText, width: 70)
-                        Text("months").foregroundStyle(.secondary)
+                        Text(localized(km: "ខែ", en: "months")).foregroundStyle(.secondary)
                     }
                 }
                 GridRow {
-                    label("Repayment")
-                    Picker("Method", selection: $method) {
-                        ForEach(LoanMethod.allCases) { Text($0.title).tag($0) }
+                    label(localized(km: "របៀបបង់", en: "Repayment"))
+                    Picker(localized(km: "វិធីសាស្ត្រ", en: "Method"), selection: $method) {
+                        ForEach(LoanMethod.allCases) { Text($0.localizedTitle).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .controlSize(.small)
                 }
             }
-            .font(.system(size: 12))
+            .font(.app(size: 12))
             
             if let schedule {
                 HStack(spacing: 0) {
-                    summary(method == .equalPayments ? "Monthly" : "First payment", currency.format(schedule.firstPayment))
+                    summary(method == .equalPayments
+                            ? localized(km: "បង់ប្រចាំខែ", en: "Monthly")
+                            : localized(km: "បង់ខែដំបូង", en: "First payment"), currency.format(schedule.firstPayment))
                     if method == .equalPrincipal {
-                        summary("Last payment", currency.format(schedule.lastPayment))
+                        summary(localized(km: "បង់ខែចុងក្រោយ", en: "Last payment"), currency.format(schedule.lastPayment))
                     }
-                    summary("Total interest", currency.format(schedule.totalInterest))
-                    summary("Total paid", currency.format(schedule.totalPaid))
+                    summary(localized(km: "ការប្រាក់សរុប", en: "Total interest"), currency.format(schedule.totalInterest))
+                    summary(localized(km: "បង់សរុប", en: "Total paid"), currency.format(schedule.totalPaid))
                 }
                 scheduleTable(schedule)
             } else {
-                Text("Enter an amount, a rate and a number of months.")
-                    .font(.system(size: 12))
+                Text(localized(km: "សូមបញ្ចូលចំនួនទឹកប្រាក់ អត្រាការប្រាក់ និងចំនួនខែ។", en: "Enter an amount, a rate and a number of months."))
+                    .font(.app(size: 12))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
@@ -985,9 +1024,9 @@ private struct LoanTool: View {
     
     private func summary(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 10)).foregroundStyle(.secondary)
+            Text(title).font(.app(size: 10)).foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .font(.app(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -999,10 +1038,10 @@ private struct LoanTool: View {
     private func scheduleTable(_ schedule: LoanSchedule) -> some View {
         VStack(spacing: 0) {
             HStack {
-                SectionLabel("Schedule")
+                SectionLabel(localized(km: "តារាងសងប្រាក់", en: "Schedule"))
                 Spacer()
-                Button("Copy Table") {
-                    let header = "Month\tPayment\tPrincipal\tInterest\tBalance"
+                Button(appTitle: localized(km: "ចម្លងតារាង", en: "Copy Table"), size: 11) {
+                    let header = localized(km: "ខែ\tបង់សរុប\tប្រាក់ដើម\tការប្រាក់\tសមតុល្យ", en: "Month\tPayment\tPrincipal\tInterest\tBalance")
                     let rows = schedule.rows.map { row in
                         [String(row.month), FormulaFormatter.plain(round2(row.payment)), FormulaFormatter.plain(round2(row.principal)),
                          FormulaFormatter.plain(round2(row.interest)), FormulaFormatter.plain(round2(row.balance))].joined(separator: "\t")
@@ -1010,15 +1049,22 @@ private struct LoanTool: View {
                     onCopy(([header] + rows).joined(separator: "\n"))
                 }
                 .controlSize(.small)
-                .help("Copy as rows that paste into the Grid, Numbers or Excel")
+                .help(localized(km: "ចម្លងជាជួរសម្រាប់បិទភ្ជាប់ក្នុង តារាង, Numbers ឬ Excel", en: "Copy as rows that paste into the Grid, Numbers or Excel"))
             }
             .padding(.bottom, 4)
             HStack {
-                ForEach(["#", "Payment", "Principal", "Interest", "Balance"], id: \.self) { title in
-                    Text(title).frame(maxWidth: .infinity, alignment: title == "#" ? .leading : .trailing)
+                let columns = [
+                    "#",
+                    localized(km: "បង់សរុប", en: "Payment"),
+                    localized(km: "ប្រាក់ដើម", en: "Principal"),
+                    localized(km: "ការប្រាក់", en: "Interest"),
+                    localized(km: "សមតុល្យ", en: "Balance"),
+                ]
+                ForEach(Array(columns.enumerated()), id: \.offset) { index, title in
+                    Text(title).frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .trailing)
                 }
             }
-            .font(.system(size: 10, weight: .semibold))
+            .font(.app(size: 10, weight: .semibold))
             .foregroundStyle(.secondary)
             .padding(.vertical, 4)
             .padding(.horizontal, 6)
@@ -1033,7 +1079,7 @@ private struct LoanTool: View {
                             Text(currency.format(row.interest)).frame(maxWidth: .infinity, alignment: .trailing)
                             Text(currency.format(row.balance)).frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -1064,61 +1110,61 @@ private struct DateTool: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionLabel("Khmer calendar")
-                    DatePicker("Date", selection: $lunarDate, displayedComponents: .date)
+                    SectionLabel(localized("window.calendar"))
+                    DatePicker(localized("tab.date"), selection: $lunarDate, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.field)
                         .frame(width: 140)
                     if let both = KhmerDateText.lunarAndSolar(lunarDate) {
-                        ResultRow(label: "Lunar + Solar", value: both, emphasized: true, onCopy: onCopy)
+                        ResultRow(label: localized(km: "ចន្ទគតិ + សុរិយគតិ", en: "Lunar + Solar"), value: both, emphasized: true, onCopy: onCopy)
                     }
-                    ResultRow(label: "Solar", value: DateMath.khmerSolarDate(lunarDate), onCopy: onCopy)
+                    ResultRow(label: localized(km: "សុរិយគតិ", en: "Solar"), value: DateMath.khmerSolarDate(lunarDate), onCopy: onCopy)
                     if let lunar = KhmerLunarCalendar.date(for: lunarDate) {
                         ResultRow(
-                            label: "Lunar",
-                            detail: lunar.isHolyDay ? "ថ្ងៃសីល — Buddhist holy day" : nil,
+                            label: localized(km: "ចន្ទគតិ", en: "Lunar"),
+                            detail: lunar.isHolyDay ? localized(km: "ថ្ងៃសីល", en: "ថ្ងៃសីល — Buddhist holy day") : nil,
                             value: lunar.fullText,
                             onCopy: onCopy
                         )
                     } else {
-                        Text("The lunar calendar covers \(KhmerLunarCalendar.supportedYears.lowerBound)–\(KhmerLunarCalendar.supportedYears.upperBound).")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(localized(km: "ប្រតិទិនចន្ទគតិគ្របដណ្តប់ឆ្នាំ \(KhmerLunarCalendar.supportedYears.lowerBound)–\(KhmerLunarCalendar.supportedYears.upperBound)។", en: "The lunar calendar covers \(KhmerLunarCalendar.supportedYears.lowerBound)–\(KhmerLunarCalendar.supportedYears.upperBound)."))
+                            .font(.app(size: 11)).foregroundStyle(.secondary)
                     }
-                    Text("Animal year and ស័ក turn at Khmer New Year (taken as 14 April).")
-                        .font(.system(size: 10))
+                    Text(localized(km: "ឆ្នាំសត្វ និងស័ក ផ្លាស់ប្តូរនៅថ្ងៃចូលឆ្នាំខ្មែរ (កំណត់ជាថ្ងៃទី ១៤ មេសា)។", en: "Animal year and ស័ក turn at Khmer New Year (taken as 14 April)."))
+                        .font(.app(size: 10))
                         .foregroundStyle(.secondary)
                 }
                 
                 Divider()
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionLabel("Between two dates")
+                    SectionLabel(localized(km: "រវាងកាលបរិច្ឆេទពីរ", en: "Between two dates"))
                     HStack(spacing: 8) {
-                        DatePicker("From", selection: $start, displayedComponents: .date).datePickerStyle(.field).frame(width: 150)
-                        DatePicker("to", selection: $end, displayedComponents: .date).datePickerStyle(.field).frame(width: 130)
+                        DatePicker(localized(km: "ពី", en: "From"), selection: $start, displayedComponents: .date).datePickerStyle(.field).frame(width: 150)
+                        DatePicker(localized(km: "ដល់", en: "to"), selection: $end, displayedComponents: .date).datePickerStyle(.field).frame(width: 130)
                     }
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     let days = DateMath.days(from: start, to: end)
                     let span = DateMath.span(from: start, to: end)
-                    ResultRow(label: "Days", value: "\(days)", emphasized: true, onCopy: onCopy)
-                    ResultRow(label: "Years, months, days", value: "\(span.years) y \(span.months) m \(span.days) d", onCopy: onCopy)
-                    ResultRow(label: "Weeks", value: ToolsInput.format(Double(abs(days)) / 7, digits: 1), onCopy: onCopy)
-                    ResultRow(label: "Working days (Mon–Fri)", detail: "Public holidays aren't excluded", value: "\(DateMath.workingDays(from: start, to: end))", onCopy: onCopy)
+                    ResultRow(label: localized(km: "ចំនួនថ្ងៃ", en: "Days"), value: "\(days)", emphasized: true, onCopy: onCopy)
+                    ResultRow(label: localized(km: "ឆ្នាំ ខែ ថ្ងៃ", en: "Years, months, days"), value: localized(km: "\(span.years) ឆ្នាំ \(span.months) ខែ \(span.days) ថ្ងៃ", en: "\(span.years) y \(span.months) m \(span.days) d"), onCopy: onCopy)
+                    ResultRow(label: localized(km: "សប្តាហ៍", en: "Weeks"), value: ToolsInput.format(Double(abs(days)) / 7, digits: 1), onCopy: onCopy)
+                    ResultRow(label: localized(km: "ថ្ងៃធ្វើការ (ចន្ទ–សុក្រ)", en: "Working days (Mon–Fri)"), detail: localized(km: "មិនដកថ្ងៃឈប់សម្រាកសាធារណៈទេ", en: "Public holidays aren't excluded"), value: "\(DateMath.workingDays(from: start, to: end))", onCopy: onCopy)
                 }
                 
                 Divider()
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionLabel("Add or subtract")
+                    SectionLabel(localized(km: "បូក ឬដកកាលបរិច្ឆេទ", en: "Add or subtract"))
                     HStack(spacing: 8) {
                         Text(start.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 12))
+                            .font(.app(size: 12))
                         Text("+").foregroundStyle(.secondary)
                         NumberField(title: "30", text: $offsetText, width: 70)
-                        Picker("Unit", selection: $offsetUnit) {
-                            Text("days").tag("days")
-                            Text("months").tag("months")
-                            Text("years").tag("years")
+                        Picker(localized(km: "ខ្នាត", en: "Unit"), selection: $offsetUnit) {
+                            Text(localized(km: "ថ្ងៃ", en: "days")).tag("days")
+                            Text(localized(km: "ខែ", en: "months")).tag("months")
+                            Text(localized(km: "ឆ្នាំ", en: "years")).tag("years")
                         }
                         .labelsHidden()
                         .frame(width: 90)
@@ -1130,10 +1176,10 @@ private struct DateTool: View {
                             years: offsetUnit == "years" ? offset : 0,
                             to: start
                         )
-                        ResultRow(label: "Date", value: result.formatted(date: .complete, time: .omitted), emphasized: true, onCopy: onCopy)
-                        ResultRow(label: "In Khmer", value: DateMath.khmerSolarDate(result), onCopy: onCopy)
+                        ResultRow(label: localized("tab.date"), value: result.formatted(date: .complete, time: .omitted), emphasized: true, onCopy: onCopy)
+                        ResultRow(label: localized(km: "ជាភាសាខ្មែរ", en: "In Khmer"), value: DateMath.khmerSolarDate(result), onCopy: onCopy)
                         if let lunar = KhmerLunarCalendar.date(for: result) {
-                            ResultRow(label: "Lunar", value: lunar.dayAndMonth, onCopy: onCopy)
+                            ResultRow(label: localized(km: "ចន្ទគតិ", en: "Lunar"), value: lunar.dayAndMonth, onCopy: onCopy)
                         }
                     }
                 }

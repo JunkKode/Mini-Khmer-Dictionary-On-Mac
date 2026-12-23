@@ -41,8 +41,11 @@ nonisolated struct ClipboardItem: Identifiable, Codable, Sendable {
 final class ClipboardHistory: ObservableObject {
     static let shared = ClipboardHistory()
 
-    /// Items kept besides pinned and favorite ones, which are never dropped.
-    static let limit = 60
+    /// How many items are kept besides pinned and favorite ones, which are
+    /// never dropped; older ones are deleted, files and all. Set in Settings.
+    static let defaultLimit = 60
+    static let limitRange = 10...1000
+    private static let limitKey = "clipboardHistoryLimit"
     private static let enabledKey = "clipboardHistoryEnabled"
     private static let maximumTextLength = 500_000
     private static let maximumImageBytes = 25_000_000
@@ -80,12 +83,30 @@ final class ClipboardHistory: ObservableObject {
     /// items in a row. Set by the shortcut that opens the popup (⇧⌘V off,
     /// ⇧⌘X on) and switched with the pin button or ⌘D.
     @Published var keepsPopupOpen = false
+
+    @Published var limit: Int = {
+        let stored = UserDefaults.standard.integer(forKey: ClipboardHistory.limitKey)
+        return stored == 0 ? ClipboardHistory.defaultLimit : min(max(stored, ClipboardHistory.limitRange.lowerBound), ClipboardHistory.limitRange.upperBound)
+    }() {
+        didSet {
+            let clamped = min(max(limit, Self.limitRange.lowerBound), Self.limitRange.upperBound)
+            guard clamped == limit else { limit = clamped; return }
+            UserDefaults.standard.set(limit, forKey: Self.limitKey)
+            if limit < oldValue {
+                trim()
+                scheduleSave()
+            }
+        }
+    }
     
     private var timer: Timer?
     private var lastChangeCount = NSPasteboard.general.changeCount
     private var pauseCount = 0
     private var saveTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, NSImage>()
+    /// Colors found in text items, by item; `nil` inside when the text
+    /// isn't a color. Parsed once per item, not on every redraw.
+    private var colors: [UUID: NSColor?] = [:]
     private let directory: URL = {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -147,14 +168,25 @@ final class ClipboardHistory: ObservableObject {
         capture(pasteboard)
     }
 
-    private func capture(_ pasteboard: NSPasteboard) {
+    /// Records what the app itself just put on the pasteboard, under its
+    /// own name rather than the app in front (the color picker copies while
+    /// another app is active).
+    func captureNow(sourceName: String, sourceBundleID: String?) {
+        let pasteboard = NSPasteboard.general
+        lastChangeCount = pasteboard.changeCount
+        guard isEnabled else { return }
+        capture(pasteboard, source: (sourceName, sourceBundleID))
+    }
+
+    private func capture(_ pasteboard: NSPasteboard, source override: (name: String, bundleID: String?)? = nil) {
         let types = pasteboard.types ?? []
         guard !types.contains(where: { Self.ignoredTypes.contains($0.rawValue) }) else { return }
 
         let source = NSWorkspace.shared.frontmostApplication
         var item = ClipboardItem(
             id: UUID(), kind: .text, text: "", digest: "", date: Date(),
-            sourceName: source?.localizedName, sourceBundleID: source?.bundleIdentifier
+            sourceName: override?.name ?? source?.localizedName,
+            sourceBundleID: override == nil ? source?.bundleIdentifier : override?.bundleID
         )
         var rtf: Data?
         var image: Data?
@@ -251,7 +283,7 @@ final class ClipboardHistory: ObservableObject {
         var kept = 0
         for item in items where !item.isPinned && !item.isFavorite {
             kept += 1
-            if kept > Self.limit { remove(item) }
+            if kept > limit { remove(item) }
         }
     }
 
@@ -295,14 +327,16 @@ final class ClipboardHistory: ObservableObject {
     /// without its formatting. With `moveToTop`, the item becomes the newest;
     /// a kept-open popup leaves the list as it is, so items don't jump while
     /// the user works down it.
-    func write(_ item: ClipboardItem, plainText: Bool = false, moveToTop: Bool = true) {
+    /// Puts `item` back on the pasteboard. `text` replaces a text item's
+    /// own, such as a color written another way, without being recorded.
+    func write(_ item: ClipboardItem, plainText: Bool = false, text: String? = nil, moveToTop: Bool = true) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         switch item.kind {
             case .text:
                 let entry = NSPasteboardItem()
-                entry.setString(item.text, forType: .string)
-                if !plainText, item.hasRichText, let rtf = try? Data(contentsOf: fileURL(item, "rtf")) {
+                entry.setString(text ?? item.text, forType: .string)
+                if text == nil, !plainText, item.hasRichText, let rtf = try? Data(contentsOf: fileURL(item, "rtf")) {
                     entry.setData(rtf, forType: .rtf)
                 }
                 pasteboard.writeObjects([entry])
@@ -345,6 +379,15 @@ final class ClipboardHistory: ObservableObject {
     // MARK: - Previews
 
     /// A small version of a copied image, for the list.
+    /// The color a text item is, such as `#1E90FF` from the color picker.
+    func color(for item: ClipboardItem) -> NSColor? {
+        guard item.kind == .text else { return nil }
+        if let cached = colors[item.id] { return cached }
+        let color = PickedColor.parse(item.text)
+        colors[item.id] = color
+        return color
+    }
+
     func thumbnail(for item: ClipboardItem) -> NSImage? {
         guard item.kind == .image else { return nil }
         let key = item.id.uuidString as NSString

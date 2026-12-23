@@ -43,19 +43,19 @@ struct CalculatorView: View {
     
     private var modeBar: some View {
         HStack(spacing: 10) {
-            Picker("Calculator", selection: $model.mode) {
-                Text("Simple").tag(CalculatorMode.simple)
-                Text("Smart").tag(CalculatorMode.smart)
-                Text("Grid").tag(CalculatorMode.grid)
+            Picker(localized("tab.calculate"), selection: $model.mode) {
+                Text(localized(km: "សាមញ្ញ", en: "Simple")).tag(CalculatorMode.simple)
+                Text(localized(km: "ឆ្លាតវៃ", en: "Smart")).tag(CalculatorMode.smart)
+                Text(localized(km: "តារាង", en: "Grid")).tag(CalculatorMode.grid)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
             .fixedSize()
-            .help("Simple: a keypad for everyday sums · Smart: type expressions and spreadsheet formulas · Grid: a small sheet of cells")
+            .help(localized(km: "សាមញ្ញ៖ ប៊ូតុងគិតលេខប្រចាំថ្ងៃ · ឆ្លាតវៃ៖ វាយកន្សោម និងរូបមន្ត · តារាង៖ តារាងក្រឡាខ្នាតតូច", en: "Simple: a keypad for everyday sums · Smart: type expressions and spreadsheet formulas · Grid: a small sheet of cells"))
             
             Text(modeDescription)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             
@@ -67,9 +67,9 @@ struct CalculatorView: View {
     
     private var modeDescription: String {
         switch model.mode {
-            case .simple: "Keypad calculator"
-            case .smart: "Expressions and =FORMULAS"
-            case .grid: "Cells, =formulas and A1 references"
+            case .simple: localized(km: "ម៉ាស៊ីនគិតលេខប៊ូតុង", en: "Keypad calculator")
+            case .smart: localized(km: "កន្សោម និងរូបមន្ត =FORMULAS", en: "Expressions and =FORMULAS")
+            case .grid: localized(km: "ក្រឡា រូបមន្ត = និងសេចក្តីយោង A1", en: "Cells, =formulas and A1 references")
         }
     }
     
@@ -85,7 +85,7 @@ struct CalculatorView: View {
     private var calculatorFooter: some View {
         HStack(spacing: 8) {
             Text(summary)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             
@@ -94,20 +94,20 @@ struct CalculatorView: View {
             switch model.mode {
                 case .smart:
                     if model.completion != nil {
-                        KeyHint(keys: "\u{21E5}", label: "Complete")
-                        KeyHint(keys: "\u{2191}\u{2193}", label: "Choose")
+                        KeyHint(keys: "\u{21E5}", label: localized(km: "បំពេញ", en: "Complete"))
+                        KeyHint(keys: "\u{2191}\u{2193}", label: localized(km: "ជ្រើស", en: "Choose"))
                     } else {
-                        KeyHint(keys: "\u{23CE}", label: "Save")
-                        KeyHint(keys: "\u{2191}\u{2193}", label: "History")
+                        KeyHint(keys: "\u{23CE}", label: localized(km: "រក្សាទុក", en: "Save"))
+                        KeyHint(keys: "\u{2191}\u{2193}", label: localized(km: "ប្រវត្តិ", en: "History"))
                     }
                 case .simple:
-                    KeyHint(keys: "\u{23CE}", label: "Equals")
-                    KeyHint(keys: "\u{2191}\u{2193}", label: "History")
+                    KeyHint(keys: "\u{23CE}", label: localized(km: "ស្មើ", en: "Equals"))
+                    KeyHint(keys: "\u{2191}\u{2193}", label: localized(km: "ប្រវត្តិ", en: "History"))
                 case .grid:
                     EmptyView()
             }
-            KeyHint(keys: "\u{2318}C", label: "Copy result")
-            KeyHint(keys: "esc", label: "Clear")
+            KeyHint(keys: "\u{2318}C", label: localized(km: "ចម្លងលទ្ធផល", en: "Copy result"))
+            KeyHint(keys: "esc", label: localized(km: "សម្អាត", en: "Clear"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -115,7 +115,9 @@ struct CalculatorView: View {
     
     private var summary: String {
         let count = model.history.records.count
-        return count == 0 ? "Calculator" : "\(count) in history"
+        return count == 0
+            ? localized("tab.calculate")
+            : localized(km: "\(count) ក្នុងប្រវត្តិ", en: "\(count) in history")
     }
     
     @ViewBuilder
@@ -124,13 +126,13 @@ struct CalculatorView: View {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
-                Text("Copied")
+                Text(localized("common.copied"))
                     .foregroundStyle(.secondary)
                 Text(copied)
                     .fontWeight(.medium)
                     .lineLimit(1)
             }
-            .font(.system(size: 12))
+            .font(.app(size: 12))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(.regularMaterial, in: Capsule())
@@ -149,7 +151,7 @@ private struct GridFooter: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(summary)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             
@@ -157,18 +159,18 @@ private struct GridFooter: View {
             
             if grid.isEditing {
                 if grid.completion != nil {
-                    KeyHint(keys: "\u{21E5}", label: "Complete")
+                    KeyHint(keys: "\u{21E5}", label: localized(km: "បំពេញ", en: "Complete"))
                 } else {
-                    KeyHint(keys: "\u{23CE}", label: "Enter")
-                    KeyHint(keys: "\u{21E5}", label: "Next cell")
+                    KeyHint(keys: "\u{23CE}", label: localized(km: "បញ្ចូល", en: "Enter"))
+                    KeyHint(keys: "\u{21E5}", label: localized(km: "ក្រឡាបន្ទាប់", en: "Next cell"))
                 }
-                KeyHint(keys: "esc", label: "Cancel")
+                KeyHint(keys: "esc", label: localized("common.cancel"))
             } else {
-                KeyHint(keys: "F2", label: "Edit")
-                KeyHint(keys: "\u{21E7}\u{2190}\u{2192}", label: "Extend")
-                KeyHint(keys: "\u{232B}", label: "Clear")
-                KeyHint(keys: "\u{2318}C", label: "Copy")
-                KeyHint(keys: "\u{2318}Z", label: "Undo")
+                KeyHint(keys: "F2", label: localized(km: "កែសម្រួល", en: "Edit"))
+                KeyHint(keys: "\u{21E7}\u{2190}\u{2192}", label: localized(km: "ពង្រីក", en: "Extend"))
+                KeyHint(keys: "\u{232B}", label: localized(km: "សម្អាត", en: "Clear"))
+                KeyHint(keys: "\u{2318}C", label: localized(km: "ចម្លង", en: "Copy"))
+                KeyHint(keys: "\u{2318}Z", label: localized(km: "មិនធ្វើវិញ", en: "Undo"))
             }
         }
         .padding(.horizontal, 12)
@@ -178,6 +180,8 @@ private struct GridFooter: View {
     private var summary: String {
         let filled = grid.sheet.inputs.count
         let size = "\(grid.sheet.columns) × \(grid.sheet.rows)"
-        return filled == 0 ? "Grid \(size)" : "\(filled) of \(grid.sheet.columns * grid.sheet.rows) cells"
+        return filled == 0
+            ? localized(km: "តារាង \(size)", en: "Grid \(size)")
+            : localized(km: "\(filled) នៃ \(grid.sheet.columns * grid.sheet.rows) ក្រឡា", en: "\(filled) of \(grid.sheet.columns * grid.sheet.rows) cells")
     }
 }

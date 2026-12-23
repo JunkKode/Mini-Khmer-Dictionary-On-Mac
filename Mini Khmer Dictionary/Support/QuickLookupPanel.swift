@@ -20,7 +20,7 @@ final class QuickLookupPanelController {
             width: QuickLookupCard.width,
             height: 120,
             maximumHeight: QuickLookupCard.maximumHeight,
-            accessibilityLabel: "Khmer dictionary look-up"
+            accessibilityLabel: localized(km: "ស្វែងរកពាក្យវចនានុក្រមខ្មែរ", en: "Khmer dictionary look-up")
         ) { [model, weak self] in
             QuickLookupCard(
                 model: model,

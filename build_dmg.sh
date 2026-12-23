@@ -45,7 +45,7 @@ BUILD_DIR="$PROJECT_DIR/build"
 
 # Default configuration values
 CONFIGURATION="Release"
-SIGN_IDENTITY="-"
+SIGN_IDENTITY="auto"
 CLEAN_BUILD=false
 SKIP_DB=false
 CUSTOM_APP_PATH=""
@@ -60,7 +60,9 @@ Builds the macOS application and packages it into a compressed .dmg disk image.
 
 Options:
   -c, --config <type>       Build configuration: Release (default) or Debug
-  -s, --sign <identity>     Code signing identity (default: "-" for local ad-hoc)
+  -s, --sign <identity>     Code signing identity. Default: your Apple Development
+                            or Developer ID certificate for the project's team,
+                            else "-" (ad-hoc)
   -o, --output <file/dir>   Custom DMG output path or destination directory
       --app <path>          Package an already built .app bundle (skips build)
       --clean               Clean the build folder before compiling
@@ -156,7 +158,9 @@ if [[ -z "$APP_PATH" ]]; then
         -configuration "$CONFIGURATION"
         -destination "platform=macOS"
         -derivedDataPath "$BUILD_DIR"
-        CODE_SIGN_IDENTITY="$SIGN_IDENTITY"
+        # Built ad-hoc; Step 4 signs it with the real identity, which
+        # needs no provisioning profile that way.
+        CODE_SIGN_IDENTITY="-"
         CODE_SIGNING_REQUIRED=NO
         CODE_SIGNING_ALLOWED=YES
     )
@@ -212,6 +216,42 @@ fi
 
 # Step 4: Code sign.
 #
+# Sign with a certificate whenever there is one. An ad-hoc signature is just
+# a hash of this build, and macOS ties the Accessibility permission (which
+# pasting from the clipboard history, ⌥Space and ⌥⇧Space need) to the
+# signature: with ad-hoc signing every update looks like a new app, and the
+# switch in System Settings silently stops applying. A certificate signature
+# stays the same from build to build, so the permission survives updates.
+resolve_identity() {
+    local team
+    team=$(grep -m1 "DEVELOPMENT_TEAM = " "$PROJECT/project.pbxproj" | sed -E 's/.*= *"?([A-Z0-9]+)"?;.*/\1/')
+    [[ -n "$team" ]] || return 1
+    local kind hash
+    # Developer ID first (other Macs open it), then Apple Development.
+    for kind in "Developer ID Application" "Apple Development"; do
+        while read -r hash; do
+            if security find-certificate -a -Z -p 2>/dev/null \
+                | awk -v h="$hash" 'BEGIN{RS="SHA-1 hash: "} index($0, h) == 1 {print}' \
+                | sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' \
+                | openssl x509 -noout -subject 2>/dev/null | grep -q "OU *= *$team"; then
+                echo "$hash"
+                return 0
+            fi
+        done < <(security find-identity -v -p codesigning 2>/dev/null | grep "\"$kind:" | awk '{print $2}')
+    done
+    return 1
+}
+
+if [[ "$SIGN_IDENTITY" == "auto" ]]; then
+    if SIGN_IDENTITY=$(resolve_identity); then
+        log_info "Signing with the team's certificate ($SIGN_IDENTITY)"
+    else
+        SIGN_IDENTITY="-"
+        log_warn "No signing certificate for the project's team: signing ad-hoc. macOS will"
+        log_warn "forget the Accessibility permission after every update of this build."
+    fi
+fi
+#
 # xcodebuild has already signed the app and the widget with their
 # entitlements. Re-signing is only needed for an identity other than ad-hoc
 # or for an --app bundle that isn't signed yet, and then it goes inside out —
@@ -220,17 +260,44 @@ fi
 # entitlements*, which leaves a widget macOS won't load.)
 sign_part() {
     local part="$1"
-    local flags=(--force --sign "$SIGN_IDENTITY" --preserve-metadata=entitlements,requirements,flags)
+    # Not `requirements`: an ad-hoc build's requirement is its own hash, and
+    # keeping it would tie the permission to this one build again.
+    local flags=(--force --sign "$SIGN_IDENTITY" --preserve-metadata=flags)
+    # Keep the entitlements (the widget must stay sandboxed) except
+    # get-task-allow, which xcodebuild adds to ad-hoc builds. It marks the app
+    # and widget as debug builds, and macOS then won't keep the widget's
+    # description across restarts ("purging instead because we shouldn't
+    # cache it"): widgets placed on the desktop vanish after every reboot.
+    local entitlements
+    entitlements="$(mktemp -t entitlements_XXXXXX)"
+    if codesign -d --entitlements - --xml "$part" > "$entitlements" 2>/dev/null && [[ -s "$entitlements" ]]; then
+        /usr/libexec/PlistBuddy -c "Delete :com.apple.security.get-task-allow" "$entitlements" >/dev/null 2>&1 || true
+        flags+=(--entitlements "$entitlements")
+    fi
     if [[ "$SIGN_IDENTITY" != "-" ]]; then
-        flags+=(--options runtime --timestamp)
+        flags+=(--options runtime)
+        # Apple's timestamp server is needed for notarizing a Developer ID
+        # build; a build for this Mac doesn't need to go online.
+        if codesign -dvv "$part" >/dev/null 2>&1 && security find-identity -v -p codesigning | grep "$SIGN_IDENTITY" | grep -q "Developer ID"; then
+            flags+=(--timestamp)
+        else
+            flags+=(--timestamp=none)
+        fi
     fi
     codesign "${flags[@]}" "$part"
+    rm -f "$entitlements"
+}
+
+has_debug_entitlement() {
+    codesign -d --entitlements - --xml "$1" 2>/dev/null | grep -q "com.apple.security.get-task-allow"
 }
 
 NEEDS_SIGNING=false
 if ! codesign --verify --strict "$APP_PATH" >/dev/null 2>&1; then
     NEEDS_SIGNING=true
-elif [[ "$SIGN_IDENTITY" != "-" ]] && ! codesign -dv "$APP_PATH" 2>&1 | grep -q "Authority=$SIGN_IDENTITY"; then
+elif [[ "$SIGN_IDENTITY" != "-" ]]; then
+    NEEDS_SIGNING=true
+elif has_debug_entitlement "$APP_PATH" || has_debug_entitlement "$APP_PATH/Contents/PlugIns/KhmerCalendarWidget.appex"; then
     NEEDS_SIGNING=true
 fi
 
@@ -282,6 +349,12 @@ hdiutil create \
     -ov \
     "$DMG_PATH" \
     >/dev/null
+
+# Forget the build output in LaunchServices: a registered copy outside
+# /Applications competes with the installed app for its widget, and macOS
+# may pick the wrong one after a restart.
+"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister" \
+    -u "$APP_PATH" >/dev/null 2>&1 || true
 
 # Final summary
 DMG_SIZE="$(du -h "$DMG_PATH" | cut -f1 | xargs)"

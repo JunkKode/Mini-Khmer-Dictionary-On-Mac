@@ -72,7 +72,7 @@ final class SpellCheckModel: ObservableObject {
             return
         }
         guard let store = openStore() else {
-            failureMessage = "The dictionary database could not be opened."
+            failureMessage = localized(km: "មិនអាចបើកមូលដ្ឋានទិន្នន័យវចនានុក្រមបានទេ។", en: "The dictionary database could not be opened.")
             return
         }
 

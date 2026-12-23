@@ -11,10 +11,31 @@ struct SettingsView: View {
     @ObservedObject var hotkeys: HotkeySettings
     @ObservedObject var history: ClipboardHistory
     @ObservedObject var updater: AppUpdater
+    @ObservedObject private var localization = LocalizationManager.shared
     let onCheckForUpdates: () -> Void
+    @AppStorage(ColorFormat.storageKey) private var colorFormat: ColorFormat = .hex
+    @AppStorage(WeekStart.storageKey) private var weekStart: WeekStart = .monday
 
     var body: some View {
         Form {
+            Section {
+                Picker(localized("language.title"), selection: Binding(
+                    get: { localization.language },
+                    set: { AppLanguage.choose($0) }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.displayName).tag(language)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text(localized("language.section"))
+            } footer: {
+                Text(localized("language.default_note"))
+                    .font(.appCaption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 ForEach(HotkeyAction.allCases) { action in
                     LabeledContent(action.title) {
@@ -22,41 +43,95 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("Shortcuts")
+                Text(localized("settings.shortcuts"))
             } footer: {
-                Text("Click a shortcut, then press the new keys. Esc cancels. These work in every app. The kept-open clipboard stays on screen after pasting, for pasting several items; ⌘D switches it in the popup.")
-                    .font(.caption)
+                Text(localized("settings.shortcuts_footer"))
+                    .font(.appCaption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Clipboard History") {
-                Toggle("Keep a history of what I copy", isOn: $history.isEnabled)
-                LabeledContent("Saved items") {
+            Section(localized("settings.clipboard_history")) {
+                Toggle(localized("settings.keep_history"), isOn: $history.isEnabled)
+                LabeledContent(localized(km: "រក្សាទុកច្រើនបំផុត", en: "Keep up to")) {
+                    HStack(spacing: 6) {
+                        TextField("", value: $history.limit, format: .number)
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 64)
+                        Stepper("", value: $history.limit, in: ClipboardHistory.limitRange, step: 10)
+                            .labelsHidden()
+                        Text(localized(km: "ធាតុ", en: "items"))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .help(localized(
+                    km: "ធាតុចាស់ជាងនេះត្រូវលុបដោយស្វ័យប្រវត្តិ ដើម្បីសន្សំទំហំ។ ធាតុដែលបានខ្ទាស់ និងចូលចិត្ត មិនត្រូវលុបទេ។",
+                    en: "Older items are deleted automatically to save space. Pinned and favorite items are never deleted."
+                ))
+                LabeledContent(localized("settings.saved_items")) {
                     HStack {
                         Text("\(history.items.count)")
                             .foregroundStyle(.secondary)
-                        Button("Clear History") { history.clear() }
+                        Button(appTitle: localized("settings.clear_history")) { history.clear() }
                             .disabled(!history.items.contains { !$0.isPinned && !$0.isFavorite })
-                            .help("Removes everything except pinned and favorite items")
+                            .help(localized("settings.clear_history_help"))
                     }
                 }
             }
 
-            Section("Updates") {
-                Toggle("Automatically check for updates", isOn: $updater.automaticallyChecks)
-                LabeledContent("Version \(updater.currentVersion)") {
-                    Button(updateButtonTitle) {
+            Section(localized(km: "ប្រតិទិន", en: "Calendar")) {
+                Picker(localized(km: "សប្ដាហ៍ចាប់ផ្ដើមថ្ងៃ", en: "Week starts on"), selection: Binding(
+                    get: { weekStart },
+                    set: { WeekStart.choose($0) }
+                )) {
+                    ForEach(WeekStart.allCases) { start in
+                        Text(start.title).tag(start)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section {
+                Picker(localized(km: "ចម្លងពណ៌ជា", en: "Copy colors as"), selection: $colorFormat) {
+                    ForEach(ColorFormat.allCases) { format in
+                        Text(format.title).tag(format)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text(localized(km: "ឧបករណ៍ចាប់ពណ៌", en: "Color Picker"))
+            } footer: {
+                Text(localized(
+                    km: "ពណ៌នីមួយៗក្នុងប្រវត្តិការចម្លង អាចបិទភ្ជាប់ជា HEX, RGB ឬ UIColor បាន។",
+                    en: "Any color in the clipboard history can also be pasted as HEX, RGB or UIColor."
+                ))
+                .font(.appCaption)
+                .foregroundStyle(.secondary)
+            }
+
+            Section(localized("settings.updates")) {
+                Toggle(localized("settings.auto_check_updates"), isOn: $updater.automaticallyChecks)
+                LabeledContent(localized("settings.version_format", updater.currentVersion)) {
+                    Button(appTitle: updateButtonTitle) {
                         onCheckForUpdates()
                     }
                 }
             }
 
             if !SelectionReader.hasPermission {
-                Section("Permission") {
-                    LabeledContent("Reading selections and pasting need Accessibility access.") {
-                        Button("Allow…") {
+                Section(localized("settings.permission")) {
+                    LabeledContent {
+                        Button(appTitle: SelectionReader.permissionLost ? localized("settings.permission.open") : localized("settings.permission.allow")) {
                             SelectionReader.requestPermission()
                             SelectionReader.openPermissionSettings()
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(localized("settings.permission.message"))
+                            Text(SelectionReader.permissionAdvice)
+                                .font(.appCaption)
+                                .foregroundStyle(SelectionReader.permissionLost ? Color.orange : Color.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -70,17 +145,17 @@ struct SettingsView: View {
     private var updateButtonTitle: String {
         switch updater.state {
             case .readyToInstall(let release, _):
-                return "Install v\(release.version)…"
+                return localized("settings.update.install_format", release.version)
             case .available(let release):
-                return "Update to v\(release.version)…"
+                return localized("settings.update.update_format", release.version)
             case .installing:
-                return "Installing…"
+                return localized("settings.update.installing")
             case .downloading:
-                return "Downloading…"
+                return localized("settings.update.downloading")
             case .checking:
-                return "Checking…"
+                return localized("settings.update.checking")
             case .idle, .upToDate, .failed:
-                return "Check for Updates…"
+                return localized("settings.update.check")
         }
     }
 }
@@ -90,6 +165,7 @@ struct SettingsView: View {
 struct HotkeyRecorder: View {
     let action: HotkeyAction
     @ObservedObject var settings: HotkeySettings
+    @Environment(\.appLanguage) private var appLanguage
 
     @State private var isRecording = false
     @State private var error: String?
@@ -102,19 +178,19 @@ struct HotkeyRecorder: View {
                     isRecording ? stop() : start()
                 } label: {
                     Text(label)
-                        .font(.system(size: 12.5, weight: isRecording ? .regular : .medium))
+                        .font(.app(size: 12.5, weight: isRecording ? .regular : .medium))
                         .foregroundStyle(isRecording || settings.hotkey(for: action) == nil ? .secondary : .primary)
                         .frame(minWidth: 110)
                 }
-                .help(isRecording ? "Press the new shortcut, or Esc to cancel" : "Click to change")
+                .help(isRecording ? localized("settings.shortcut.recording_help") : localized("settings.shortcut.click_help"))
 
                 Menu {
-                    Button("Turn Off") {
+                    Button(localized("settings.shortcut.turn_off")) {
                         stop()
                         settings.change(action, to: nil)
                     }
                     .disabled(settings.hotkey(for: action) == nil)
-                    Button("Reset to \(action.defaultHotkey.display)") {
+                    Button(localized("settings.shortcut.reset_format", action.defaultHotkey.display)) {
                         stop()
                         error = settings.change(action, to: action.defaultHotkey)?.message
                     }
@@ -124,11 +200,11 @@ struct HotkeyRecorder: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .accessibilityLabel("More options for \(action.title)")
+                .accessibilityLabel(localized("settings.shortcut.more_options_format", action.title))
             }
             if let error {
                 Text(error)
-                    .font(.caption)
+                    .font(.appCaption)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -138,8 +214,8 @@ struct HotkeyRecorder: View {
     }
 
     private var label: String {
-        if isRecording { return "Type shortcut…" }
-        return settings.display(for: action) ?? "Off"
+        if isRecording { return localized("settings.shortcut.type") }
+        return settings.display(for: action) ?? localized("settings.shortcut.off")
     }
 
     private func start() {

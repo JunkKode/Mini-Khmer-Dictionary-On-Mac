@@ -27,8 +27,8 @@ struct FormulaEditor: NSViewRepresentable {
     /// The Grid's bar only takes the keyboard when a cell is being edited.
     var focusOnAppear = true
 
-    static let font = NSFont.monospacedSystemFont(ofSize: 16, weight: .regular)
-    private static let functionFont = NSFont.monospacedSystemFont(ofSize: 16, weight: .semibold)
+    static let font = NSFont.app(ofSize: 16, design: .monospaced)
+    private static let functionFont = NSFont.app(ofSize: 16, weight: .semibold, design: .monospaced)
 
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(parent: self)
@@ -59,8 +59,8 @@ struct FormulaEditor: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextCompletionEnabled = false
-        textView.setAccessibilityLabel("Formula")
-        textView.setAccessibilityHelp("Type an expression or a formula starting with =. Return saves it to history.")
+        textView.setAccessibilityLabel(localized(km: "រូបមន្ត", en: "Formula"))
+        textView.setAccessibilityHelp(localized(km: "វាយកន្សោម ឬរូបមន្តដែលចាប់ផ្តើមដោយ =។ Return រក្សាទុកក្នុងប្រវត្តិ។", en: "Type an expression or a formula starting with =. Return saves it to history."))
         return scrollView
     }
 

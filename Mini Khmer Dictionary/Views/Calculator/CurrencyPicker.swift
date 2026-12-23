@@ -24,12 +24,12 @@ struct CurrencyPickerButton: View {
                     CurrencyFlag(currency: currency, size: 22)
                 }
                 Text(currency.code)
-                    .font(.system(size: showsFlag ? 13 : 15, weight: .semibold))
+                    .font(.app(size: showsFlag ? 13 : 15, weight: .semibold))
                 Text(currency.symbol)
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .foregroundStyle(.secondary)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.app(size: 9, weight: .bold))
                     .foregroundStyle(.secondary)
             }
             .padding(.leading, showsFlag ? 5 : 0)
@@ -44,8 +44,27 @@ struct CurrencyPickerButton: View {
                 selection = code
                 isOpen = false
             }
+            .appLocalized()
         }
-        .accessibilityLabel("Currency: \(currency.name)")
+        .accessibilityLabel("\(localized("tab.currency")): \(currency.localizedName)")
+    }
+}
+
+extension Currency {
+    var localizedName: String {
+        localized(km: khmerName, en: name)
+    }
+}
+
+extension Currency.Region {
+    var localizedTitle: String {
+        switch self {
+        case .asean: localized(km: "អាស៊ីអាគ្នេយ៍", en: "Southeast Asia")
+        case .asia: localized(km: "អាស៊ីបូព៌ា និងអាស៊ីខាងត្បូង", en: "East & South Asia")
+        case .europe: localized(km: "អឺរ៉ុប", en: "Europe")
+        case .americas: localized(km: "អាមេរិក និងអូសេអានី", en: "Americas & Oceania")
+        case .middleEast: localized(km: "មជ្ឈិមបូព៌ា និងអាហ្វ្រិក", en: "Middle East & Africa")
+        }
     }
 }
 
@@ -58,8 +77,8 @@ struct CurrencyChooserButton: View {
         Button {
             isOpen.toggle()
         } label: {
-            Label("Currencies (\(chosen.count))", systemImage: "plus.circle")
-                .font(.system(size: 11))
+            Label(localized(km: "រូបិយប័ណ្ណ (\(chosen.count))", en: "Currencies (\(chosen.count))"), systemImage: "plus.circle")
+                .font(.app(size: 11))
         }
         .buttonStyle(.borderless)
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
@@ -70,8 +89,9 @@ struct CurrencyChooserButton: View {
                     chosen.append(code)
                 }
             }
+            .appLocalized()
         }
-        .help("Choose which currencies to show — \(Currency.all.count) available")
+        .help(localized(km: "ជ្រើសរូបិយប័ណ្ណដែលត្រូវបង្ហាញ — មាន \(Currency.all.count) រូបិយប័ណ្ណ", en: "Choose which currencies to show — \(Currency.all.count) available"))
     }
 }
 
@@ -115,8 +135,8 @@ struct CurrencyList: View {
             list
             if case .multiple(let chosen) = mode {
                 Divider()
-                Text("\(chosen.count) shown · click to add or remove")
-                    .font(.system(size: 10))
+                Text(localized(km: "កំពុងបង្ហាញ \(chosen.count) · ចុចដើម្បីបន្ថែម ឬដកចេញ", en: "\(chosen.count) shown · click to add or remove"))
+                    .font(.app(size: 10))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
@@ -135,9 +155,9 @@ struct CurrencyList: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("Search currency · ស្វែងរក", text: $query)
+            TextField(localized(km: "ស្វែងរករូបិយប័ណ្ណ…", en: "Search currency…"), text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.app(size: 13))
                 .focused($searchFocused)
                 .onChange(of: query) { _ in highlighted = matches.first?.code }
             if !query.isEmpty {
@@ -147,7 +167,7 @@ struct CurrencyList: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel(localized(km: "សម្អាតការស្វែងរក", en: "Clear search"))
             }
         }
         .padding(.horizontal, 10)
@@ -160,8 +180,8 @@ struct CurrencyList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
                     if found.isEmpty {
-                        Text("No currency matches “\(query)”.")
-                            .font(.system(size: 12))
+                        Text(localized(km: "គ្មានរូបិយប័ណ្ណត្រូវនឹង “\(query)” ទេ។", en: "No currency matches “\(query)”."))
+                            .font(.app(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(16)
                     }
@@ -173,8 +193,8 @@ struct CurrencyList: View {
                                     row(currency).id(currency.code)
                                 }
                             } header: {
-                                Text(region.rawValue)
-                                    .font(.system(size: 10, weight: .semibold))
+                                Text(region.localizedTitle)
+                                    .font(.app(size: 10, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                     .textCase(.uppercase)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,30 +222,30 @@ struct CurrencyList: View {
         return HStack(spacing: 10) {
             if case .multiple = mode {
                 Image(systemName: chosen ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 14))
+                    .font(.app(size: 14))
                     .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
             }
             CurrencyFlag(currency: currency, size: 26)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) {
                     Text(currency.code)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.app(size: 13, weight: .semibold))
                     Text(currency.symbol)
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                         .foregroundStyle(.secondary)
                 }
                 Text(currency.name)
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             Text(currency.khmerName)
-                .font(.system(size: 11))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             if case .single = mode, chosen {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.app(size: 11, weight: .bold))
                     .foregroundStyle(Color.accentColor)
             }
         }

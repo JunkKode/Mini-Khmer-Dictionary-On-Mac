@@ -75,26 +75,27 @@ nonisolated enum HotkeyError: Error, Equatable {
 
     var message: String {
         switch self {
-            case .needsModifier: "Use at least one of ⌘, ⌥ or ⌃ (or a function key)."
-            case .everyAppUses(let keys): "\(keys) is used by every app."
-            case .usedFor(let action): "Already used for \(action)."
-            case .taken(let keys): "\(keys) is already taken by macOS or another app."
+            case .needsModifier: localized("hotkey.error.needs_modifier")
+            case .everyAppUses(let keys): localized("hotkey.error.every_app_format", keys)
+            case .usedFor(let action): localized("hotkey.error.used_for_format", action)
+            case .taken(let keys): localized("hotkey.error.taken_format", keys)
         }
     }
 }
 
 /// The app's system-wide shortcuts.
 enum HotkeyAction: String, CaseIterable, Identifiable {
-    case lookUp, checkSelection, clipboard, clipboardKept
+    case lookUp, checkSelection, clipboard, clipboardKept, pickColor
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-            case .lookUp: "Look up selected text"
-            case .checkSelection: "Check spelling of selected text"
-            case .clipboard: "Clipboard history"
-            case .clipboardKept: "Clipboard history, kept open"
+            case .lookUp: localized("hotkey.look_up")
+            case .checkSelection: localized("hotkey.check_selection")
+            case .clipboard: localized("hotkey.clipboard")
+            case .clipboardKept: localized("hotkey.clipboard_kept")
+            case .pickColor: localized("hotkey.pick_color")
         }
     }
 
@@ -104,6 +105,7 @@ enum HotkeyAction: String, CaseIterable, Identifiable {
             case .checkSelection: Hotkey(keyCode: 49, modifiers: UInt32(optionKey | shiftKey), keyName: "Space")
             case .clipboard: Hotkey(keyCode: 9, modifiers: UInt32(cmdKey | shiftKey), keyName: "V")
             case .clipboardKept: Hotkey(keyCode: 7, modifiers: UInt32(cmdKey | shiftKey), keyName: "X")
+            case .pickColor: Hotkey(keyCode: 8, modifiers: UInt32(cmdKey | shiftKey), keyName: "C")
         }
     }
 
@@ -114,6 +116,7 @@ enum HotkeyAction: String, CaseIterable, Identifiable {
             case .clipboard: 2
             case .clipboardKept: 3
             case .checkSelection: 4
+            case .pickColor: 5
         }
     }
 }

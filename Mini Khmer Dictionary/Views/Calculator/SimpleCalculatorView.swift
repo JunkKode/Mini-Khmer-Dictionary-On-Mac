@@ -25,7 +25,7 @@ struct SimpleCalculatorView: View {
     private var display: some View {
         VStack(alignment: .trailing, spacing: 4) {
             Text(expressionLine)
-                .font(.system(size: 17, design: .rounded))
+                .font(.app(size: 17, design: .rounded))
                 .foregroundStyle(calculator.justEvaluated ? .secondary : .primary)
                 .lineLimit(1)
                 .truncationMode(.head)
@@ -37,7 +37,7 @@ struct SimpleCalculatorView: View {
                 .animation(morphSpring, value: calculator.justEvaluated)
             
             Text(resultLine)
-                .font(.system(size: 38, weight: .semibold, design: .rounded))
+                .font(.app(size: 38, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(resultIsFinal ? .primary : .secondary)
                 .lineLimit(1)
@@ -50,14 +50,14 @@ struct SimpleCalculatorView: View {
             
             if let error = calculator.error {
                 Text("\(error.code)  \(error.message)")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.red)
                     .lineLimit(1)
                     .contentTransition(.interpolate)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
                 Text(khmerWords ?? " ")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -66,10 +66,10 @@ struct SimpleCalculatorView: View {
                     .opacity(khmerWords == nil ? 0 : (resultIsFinal ? 1.0 : 0.75))
                     .animation(morphSpring, value: khmerWords)
                     .animation(morphSpring, value: resultIsFinal)
-                    .help(khmerWords.map { "\($0) — right-click to copy" } ?? "")
+                    .help(khmerWords.map { localized(km: "\($0) — ចុចកណ្តុរស្តាំដើម្បីចម្លង", en: "\($0) — right-click to copy") } ?? "")
                     .contextMenu {
                         if let khmerWords {
-                            Button("Copy in Khmer Words") { model.copy(khmerWords) }
+                            Button(localized(km: "ចម្លងជាអក្សរខ្មែរ", en: "Copy in Khmer Words")) { model.copy(khmerWords) }
                         }
                     }
             }
@@ -80,7 +80,7 @@ struct SimpleCalculatorView: View {
         .padding(.bottom, 8)
         .animation(morphSpring, value: calculator.error?.code)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(expressionLine), result \(resultLine)")
+        .accessibilityLabel(localized(km: "\(expressionLine), លទ្ធផល \(resultLine)", en: "\(expressionLine), result \(resultLine)"))
     }
     
     private var khmerWords: String? {
@@ -128,8 +128,8 @@ struct SimpleCalculatorView: View {
     private var keypadGrid: some View {
         Grid(horizontalSpacing: 5, verticalSpacing: 5) {
             GridRow {
-                key("C", .clear, role: .function, help: "Clear (esc)")
-                key("⌫", .backspace, role: .function, help: "Delete (⌫)", systemImage: "delete.left")
+                key("C", .clear, role: .function, help: localized(km: "សម្អាត (esc)", en: "Clear (esc)"))
+                key("⌫", .backspace, role: .function, help: localized(km: "លុប (⌫)", en: "Delete (⌫)"), systemImage: "delete.left")
                 key("(", .openParen, role: .function)
                 key(")", .closeParen, role: .function)
                 key("÷", .op(.divide), role: .operator)
@@ -138,28 +138,28 @@ struct SimpleCalculatorView: View {
                 key("7", .digit(7))
                 key("8", .digit(8))
                 key("9", .digit(9))
-                key("%", .percent, role: .function, help: "Percent — 1500 − 15% takes 15% off")
+                key("%", .percent, role: .function, help: localized(km: "ភាគរយ — 1500 − 15% ដក 15%", en: "Percent — 1500 − 15% takes 15% off"))
                 key("×", .op(.multiply), role: .operator)
             }
             GridRow {
                 key("4", .digit(4))
                 key("5", .digit(5))
                 key("6", .digit(6))
-                key("±", .toggleSign, role: .function, help: "Change sign (N)")
+                key("±", .toggleSign, role: .function, help: localized(km: "ប្តូរសញ្ញា (N)", en: "Change sign (N)"))
                 key("−", .op(.subtract), role: .operator)
             }
             GridRow {
                 key("1", .digit(1))
                 key("2", .digit(2))
                 key("3", .digit(3))
-                key("xʸ", .op(.power), role: .function, help: "Power (^)")
+                key("xʸ", .op(.power), role: .function, help: localized(km: "ស្វ័យគុណ (^)", en: "Power (^)"))
                 key("+", .op(.add), role: .operator)
             }
             GridRow {
                 key("0", .digit(0))
                     .gridCellColumns(2)
                 key(".", .decimal)
-                key("=", .equals, role: .equals, help: "Equals (⏎)")
+                key("=", .equals, role: .equals, help: localized(km: "ស្មើ (⏎)", en: "Equals (⏎)"))
                     .gridCellColumns(2)
             }
         }
@@ -179,12 +179,12 @@ struct SimpleCalculatorView: View {
             Group {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.app(size: 16, weight: .medium))
                 } else {
                     Text(title)
                 }
             }
-            .font(.system(size: 20, weight: .medium, design: .rounded))
+            .font(.app(size: 20, weight: .medium, design: .rounded))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
@@ -220,19 +220,19 @@ struct SimpleCalculatorView: View {
     
     private func accessibilityName(_ title: String, _ key: SimpleCalculator.Key) -> String {
         switch key {
-            case .clear: "Clear"
-            case .backspace: "Delete"
-            case .toggleSign: "Change sign"
-            case .percent: "Percent"
-            case .op(.add): "Plus"
-            case .op(.subtract): "Minus"
-            case .op(.multiply): "Times"
-            case .op(.divide): "Divided by"
-            case .op(.power): "To the power of"
-            case .equals: "Equals"
-            case .decimal: "Point"
-            case .openParen: "Open bracket"
-            case .closeParen: "Close bracket"
+            case .clear: localized(km: "សម្អាត", en: "Clear")
+            case .backspace: localized(km: "លុប", en: "Delete")
+            case .toggleSign: localized(km: "ប្តូរសញ្ញា", en: "Change sign")
+            case .percent: localized(km: "ភាគរយ", en: "Percent")
+            case .op(.add): localized(km: "បូក", en: "Plus")
+            case .op(.subtract): localized(km: "ដក", en: "Minus")
+            case .op(.multiply): localized(km: "គុណ", en: "Times")
+            case .op(.divide): localized(km: "ចែក", en: "Divided by")
+            case .op(.power): localized(km: "ស្វ័យគុណ", en: "To the power of")
+            case .equals: localized(km: "ស្មើ", en: "Equals")
+            case .decimal: localized(km: "ចំណុចទសភាគ", en: "Point")
+            case .openParen: localized(km: "បើកវង់ក្រចក", en: "Open bracket")
+            case .closeParen: localized(km: "បិទវង់ក្រចក", en: "Close bracket")
             case .digit: title
         }
     }
@@ -258,7 +258,7 @@ private struct KeypadKey<Label: View>: View {
     
     var body: some View {
         label
-            .font(.system(size: role == .digit ? 20 : 19, weight: role == .digit ? .regular : .medium, design: .rounded))
+            .font(.app(size: role == .digit ? 20 : 19, weight: role == .digit ? .regular : .medium, design: .rounded))
             .foregroundStyle(foreground)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)

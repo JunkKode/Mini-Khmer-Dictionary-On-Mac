@@ -19,12 +19,12 @@ struct SearchBar: View {
                 .foregroundStyle(isFocused ? Color.accentColor : .secondary)
                 .accessibilityHidden(true)
 
-            TextField("ស្វែងរកពាក្យ · Search a word", text: $query)
+            TextField(localized(km: "ស្វែងរកពាក្យ…", en: "Search a word…"), text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
+                .font(.app(size: 15))
                 .focused($isFocused)
-                .accessibilityLabel("Search the Khmer dictionary")
-                .accessibilityHint("Type Khmer text, then press Return to copy the highlighted word")
+                .accessibilityLabel(localized(km: "ស្វែងរកក្នុងវចនានុក្រមខ្មែរ", en: "Search the Khmer dictionary"))
+                .accessibilityHint(localized(km: "វាយអក្សរខ្មែរ រួចចុច Return ដើម្បីចម្លងពាក្យដែលបានជ្រើស", en: "Type Khmer text, then press Return to copy the highlighted word"))
 
             if isSearching {
                 ProgressView()
@@ -41,8 +41,8 @@ struct SearchBar: View {
                 }
                 .buttonStyle(.plain)
                 .transition(.scale.combined(with: .opacity))
-                .help("Clear the search field")
-                .accessibilityLabel("Clear search")
+                .help(localized(km: "សម្អាតប្រអប់ស្វែងរក", en: "Clear the search field"))
+                .accessibilityLabel(localized(km: "សម្អាតការស្វែងរក", en: "Clear search"))
             }
         }
         .padding(.horizontal, 12)

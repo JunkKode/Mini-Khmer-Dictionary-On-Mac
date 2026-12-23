@@ -82,6 +82,7 @@ struct DictionaryPopoverView: View {
         .animation(animation, value: model.copyNotice)
         .animation(animation, value: model.selection)
         .task(id: model.query) {
+            guard !model.hasCurrentResults else { return }
             try? await Task.sleep(for: .milliseconds(160))
             guard !Task.isCancelled else { return }
             await model.search()
@@ -102,21 +103,21 @@ struct DictionaryPopoverView: View {
     
     private var browseBar: some View {
         HStack(spacing: 8) {
-            Picker("Show", selection: $model.listFilter) {
-                Text("All").tag(DictionaryModel.ListFilter.all)
-                Text("Saved\(model.saved.isEmpty ? "" : " \(model.saved.count)")").tag(DictionaryModel.ListFilter.saved)
-                Text("Recent").tag(DictionaryModel.ListFilter.recent)
+            Picker(localized(km: "បង្ហាញ", en: "Show"), selection: $model.listFilter) {
+                Text(localized(km: "ទាំងអស់", en: "All")).tag(DictionaryModel.ListFilter.all)
+                Text("\(localized(km: "បានរក្សាទុក", en: "Saved"))\(model.saved.isEmpty ? "" : " \(model.saved.count)")").tag(DictionaryModel.ListFilter.saved)
+                Text(localized(km: "ថ្មីៗ", en: "Recent")).tag(DictionaryModel.ListFilter.recent)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
             .fixedSize()
-            .help("Browse the dictionary, the words you saved, or the ones you looked up lately")
+            .help(localized(km: "រុករកវចនានុក្រម ពាក្យដែលអ្នកបានរក្សាទុក ឬពាក្យដែលអ្នកបានស្វែងរកថ្មីៗ", en: "Browse the dictionary, the words you saved, or the ones you looked up lately"))
             
             if model.listFilter == .recent, !model.recent.isEmpty {
-                Button("Clear") { model.clearRecent() }
+                Button(localized(km: "សម្អាត", en: "Clear")) { model.clearRecent() }
                     .buttonStyle(.borderless)
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
             }
             
             Spacer(minLength: 4)
@@ -128,12 +129,12 @@ struct DictionaryPopoverView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "sparkles")
                             .foregroundStyle(.yellow)
-                        Text("Word of the day:")
+                        Text(localized(km: "ពាក្យប្រចាំថ្ងៃ៖", en: "Word of the day:"))
                             .foregroundStyle(.secondary)
                         Text(today.word)
                             .fontWeight(.semibold)
                     }
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .lineLimit(1)
                 }
                 .buttonStyle(.borderless)
@@ -148,7 +149,7 @@ struct DictionaryPopoverView: View {
     private var results: some View {
         if let failure = model.failureMessage {
             EmptyStateView(
-                title: "Dictionary unavailable",
+                title: localized(km: "មិនអាចប្រើវចនានុក្រមបានទេ", en: "Dictionary unavailable"),
                 systemImage: "exclamationmark.triangle",
                 message: failure
             )
@@ -157,30 +158,30 @@ struct DictionaryPopoverView: View {
                 ProgressView()
                     .controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Searching")
+                    .accessibilityLabel(localized(km: "កំពុងស្វែងរក", en: "Searching"))
             } else if model.query.isEmpty, model.listFilter == .saved {
                 EmptyStateView(
-                    title: "No saved words",
+                    title: localized(km: "មិនទាន់មានពាក្យដែលបានរក្សាទុក", en: "No saved words"),
                     systemImage: "star",
-                    message: "Press Save on a word to keep it here."
+                    message: localized(km: "ចុច រក្សាទុក លើពាក្យមួយ ដើម្បីទុកវានៅទីនេះ។", en: "Press Save on a word to keep it here.")
                 )
             } else if model.query.isEmpty, model.listFilter == .recent {
                 EmptyStateView(
-                    title: "Nothing looked up yet",
+                    title: localized(km: "មិនទាន់បានស្វែងរកពាក្យនៅឡើយ", en: "Nothing looked up yet"),
                     systemImage: "clock",
-                    message: "Words you search for and read appear here."
+                    message: localized(km: "ពាក្យដែលអ្នកស្វែងរក និងអាន នឹងបង្ហាញនៅទីនេះ។", en: "Words you search for and read appear here.")
                 )
             } else if model.query.isEmpty {
                 EmptyStateView(
-                    title: "No words loaded",
+                    title: localized(km: "មិនមានពាក្យត្រូវបានផ្ទុក", en: "No words loaded"),
                     systemImage: "character.book.closed",
-                    message: "The dictionary database appears to be empty."
+                    message: localized(km: "មូលដ្ឋានទិន្នន័យវចនានុក្រមទទេ។", en: "The dictionary database appears to be empty.")
                 )
             } else {
                 EmptyStateView(
-                    title: "No matches",
+                    title: localized(km: "រកមិនឃើញលទ្ធផល", en: "No matches"),
                     systemImage: "magnifyingglass",
-                    message: "Nothing in the dictionary matches “\(model.query)”."
+                    message: localized(km: "គ្មានពាក្យណាក្នុងវចនានុក្រមត្រូវនឹង “\(model.query)” ទេ។", en: "Nothing in the dictionary matches “\(model.query)”.")
                 )
             }
         } else {
@@ -193,8 +194,8 @@ struct DictionaryPopoverView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if model.isShowingSimilar {
-                        Text("No exact match — did you mean:")
-                            .font(.system(size: 11))
+                        Text(localized(km: "គ្មានពាក្យដូចគ្នាទាំងស្រុងទេ — តើអ្នកចង់មានន័យថា៖", en: "No exact match — did you mean:"))
+                            .font(.app(size: 11))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 8)

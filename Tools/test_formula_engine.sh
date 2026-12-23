@@ -28,6 +28,7 @@ swiftc \
     "$PROJECT_DIR/Shared/KhmerLunarCalendar.swift" \
     "$PROJECT_DIR/Shared/KhmerHolidays.swift" \
     "$PROJECT_DIR/Shared/KhmerMonth.swift" \
+    "$SOURCES/LeavePlan.swift" \
     "$SOURCES/Grid/Spreadsheet.swift" \
     "$SOURCES/Grid/GridSelection.swift" \
     "$SOURCES/Grid/Workbook.swift" \

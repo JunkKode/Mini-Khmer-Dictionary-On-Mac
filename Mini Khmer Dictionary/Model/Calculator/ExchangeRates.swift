@@ -80,23 +80,44 @@ struct Currency: Hashable, Identifiable, Sendable {
         Currency(code: "ZAR", symbol: "R", name: "South African rand", khmerName: "រ៉ង់អាហ្វ្រិកខាងត្បូង", fractionDigits: 2, region: .middleEast),
     ]
     
+    private static let byCode: [String: Currency] = Dictionary(uniqueKeysWithValues: all.map { ($0.code, $0) })
+
     static func named(_ code: String) -> Currency? {
-        all.first { $0.code == code.uppercased() }
+        byCode[code.uppercased()]
     }
     
     /// `12,500 ៛`, `$12.50`, `1,200 ฿`.
     func format(_ amount: Double, grouping: Bool = true) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = grouping
-        formatter.groupingSeparator = ","
-        formatter.groupingSize = 3
-        formatter.minimumFractionDigits = fractionDigits
-        formatter.maximumFractionDigits = fractionDigits
-        let number = formatter.string(from: NSNumber(value: abs(amount))) ?? String(abs(amount))
+        let number = CurrencyFormatterCache.format(abs(amount), fractionDigits: fractionDigits, grouping: grouping)
         let sign = amount < 0 && number.contains(where: { $0 != "0" && $0 != "." && $0 != "," }) ? "-" : ""
         return symbolFirst ? sign + symbol + number : sign + number + " " + symbol
+    }
+}
+
+private enum CurrencyFormatterCache {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var formatters: [Int: NumberFormatter] = [:]
+
+    static func format(_ value: Double, fractionDigits: Int, grouping: Bool) -> String {
+        let key = (fractionDigits << 1) | (grouping ? 1 : 0)
+        lock.lock()
+        defer { lock.unlock() }
+        let formatter: NumberFormatter
+        if let cached = formatters[key] {
+            formatter = cached
+        } else {
+            let f = NumberFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.numberStyle = .decimal
+            f.usesGroupingSeparator = grouping
+            f.groupingSeparator = ","
+            f.groupingSize = 3
+            f.minimumFractionDigits = fractionDigits
+            f.maximumFractionDigits = fractionDigits
+            formatters[key] = f
+            formatter = f
+        }
+        return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 }
 

@@ -61,7 +61,7 @@ final class QuickCheckModel: ObservableObject {
         let requested = text
         checkTask = Task {
             guard let store = openStore() else {
-                phase = .failed("The dictionary couldn't be opened.")
+                phase = .failed(localized(km: "មិនអាចបើកវចនានុក្រមបានទេ។", en: "The dictionary couldn't be opened."))
                 return
             }
             do {

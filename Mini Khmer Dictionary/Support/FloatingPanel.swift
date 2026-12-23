@@ -63,7 +63,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         self.initialHeight = height
         self.maximumHeight = maximumHeight ?? height
         self.accessibilityLabel = accessibilityLabel
-        self.makeContent = { FirstMouseHostingView(rootView: AnyView(content())) }
+        self.makeContent = { FirstMouseHostingView(rootView: AnyView(content().appLocalized())) }
         super.init()
     }
 

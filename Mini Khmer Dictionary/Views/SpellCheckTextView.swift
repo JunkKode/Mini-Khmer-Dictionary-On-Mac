@@ -35,7 +35,7 @@ struct SpellCheckTextView: NSViewRepresentable {
         textView.isRichText = false
         textView.allowsUndo = true
         textView.drawsBackground = false
-        textView.font = .systemFont(ofSize: 16)
+        textView.font = .app(ofSize: 16)
         textView.textContainerInset = NSSize(width: 10, height: 10)
         // Our underlines are the only ones that should show; macOS has no
         // Khmer dictionary and would flag every word.
@@ -45,7 +45,7 @@ struct SpellCheckTextView: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
-        textView.setAccessibilityLabel("Text to check")
+        textView.setAccessibilityLabel(localized(km: "អត្ថបទត្រូវពិនិត្យ", en: "Text to check"))
         return scrollView
     }
 

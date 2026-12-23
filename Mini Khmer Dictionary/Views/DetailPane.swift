@@ -33,22 +33,22 @@ struct DetailPane: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.word)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.app(size: 19, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 
                 HStack(spacing: 6) {
                     if !entry.pronunciation.isEmpty {
                         Text(entry.pronunciation)
-                            .font(.system(size: 11))
+                            .font(.app(size: 11))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     if !entry.roman.isEmpty {
                         Text("≈ \(entry.roman)")
-                            .font(.system(size: 11))
+                            .font(.app(size: 11))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
-                            .help("Approximate romanization, also used for Latin search")
+                            .help(localized(km: "សូរអានជាអក្សរឡាតាំងប្រហាក់ប្រហែល ប្រើសម្រាប់ស្វែងរកជាអក្សរឡាតាំងផងដែរ", en: "Approximate romanization, also used for Latin search"))
                     }
                     
                     Spacer(minLength: 4)
@@ -56,20 +56,20 @@ struct DetailPane: View {
                     UsageBadge(entry: entry)
                     
                     if !entry.partOfSpeech.isEmpty {
-                        Tag(text: entry.partOfSpeech, help: "Part of speech")
+                        Tag(text: entry.partOfSpeech, help: localized(km: "ថ្នាក់ពាក្យ", en: "Part of speech"))
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.top, 10)
-            .padding(.bottom, 8)
+            .padding(.bottom, 3)
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     if senses.isEmpty {
                         Text(entry.gloss)
-                            .font(.system(size: 12.5))
+                            .font(.app(size: 12.5))
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(Array(senses.enumerated()), id: \.offset) { _, sense in
@@ -81,6 +81,7 @@ struct DetailPane: View {
                     }
                 }
                 .padding(.horizontal, 14)
+                .padding(.top, 6)  // or the scroll view cuts the marks above
                 .padding(.bottom, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -105,8 +106,8 @@ struct DetailPane: View {
     /// Words that often come next in real text; clicking one looks it up.
     private func followerChips(for entry: DictionaryEntry) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Often followed by")
-                .font(.system(size: 10, weight: .semibold))
+            Text(localized(km: "ជាញឹកញាប់មានពាក្យបន្ទាប់", en: "Often followed by"))
+                .font(.app(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
             FlowLayout(spacing: 5) {
@@ -115,13 +116,13 @@ struct DetailPane: View {
                         onLookUp(word)
                     } label: {
                         Text(word)
-                            .font(.system(size: 12))
+                            .font(.app(size: 12))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(Color.primary.opacity(0.06)))
                     }
                     .buttonStyle(.plain)
-                    .help("Look up \(word)")
+                    .help(localized(km: "ស្វែងរក \(word)", en: "Look up \(word)"))
                 }
             }
         }
@@ -131,26 +132,31 @@ struct DetailPane: View {
     private func actions(showsHint: Bool) -> some View {
         HStack(spacing: 8) {
             Button(action: onToggleSave) {
-                Label(isSaved ? "Saved" : "Save", systemImage: isSaved ? "star.fill" : "star")
+                Label(
+                    isSaved ? localized(km: "បានរក្សាទុក", en: "Saved") : localized(km: "រក្សាទុក", en: "Save"),
+                    systemImage: isSaved ? "star.fill" : "star"
+                ).font(.app(size: 11))
             }
             .tint(isSaved ? .yellow : nil)
-            .help(isSaved ? "Remove from your saved words" : "Keep this word in the Saved list")
+            .help(isSaved
+                  ? localized(km: "ដកចេញពីបញ្ជីពាក្យដែលបានរក្សាទុក", en: "Remove from your saved words")
+                  : localized(km: "រក្សាទុកពាក្យនេះក្នុងបញ្ជីបានរក្សាទុក", en: "Keep this word in the Saved list"))
             
             Button(action: onCopyWord) {
-                Label("Copy word", systemImage: "doc.on.doc")
+                Label(localized(km: "ចម្លងពាក្យ", en: "Copy word"), systemImage: "doc.on.doc").font(.app(size: 11))
             }
-            .help("Copy just the headword (⏎)")
+            .help(localized(km: "ចម្លងតែពាក្យមេ (⏎)", en: "Copy just the headword (⏎)"))
             
             Button(action: onCopyEntry) {
-                Label("Copy entry", systemImage: "text.append")
+                Label(localized(km: "ចម្លងទាំងអស់", en: "Copy entry"), systemImage: "text.append").font(.app(size: 11))
             }
-            .help("Copy the word with all of its definitions (⌘⏎)")
+            .help(localized(km: "ចម្លងពាក្យ និងនិយមន័យទាំងអស់ (⌘⏎)", en: "Copy the word with all of its definitions (⌘⏎)"))
             
             Spacer(minLength: 4)
             
             if showsHint {
-                Text("Drag to select any part")
-                    .font(.system(size: 10))
+                Text(localized(km: "អូសដើម្បីជ្រើសផ្នែកណាមួយ", en: "Drag to select any part"))
+                    .font(.app(size: 10))
                     .foregroundStyle(.tertiary)
                     .fixedSize()
             }
@@ -160,10 +166,10 @@ struct DetailPane: View {
     private var placeholder: some View {
         VStack(spacing: 7) {
             Image(systemName: "text.book.closed")
-                .font(.system(size: 20))
+                .font(.app(size: 20))
                 .foregroundStyle(.tertiary)
-            Text("Select a word to read its definition")
-                .font(.system(size: 12))
+            Text(localized(km: "ជ្រើសពាក្យមួយដើម្បីអាននិយមន័យ", en: "Select a word to read its definition"))
+                .font(.app(size: 12))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -180,24 +186,24 @@ struct SenseView: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 if !sense.number.isEmpty {
                     Text(sense.number)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.app(size: 12.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
                 Text(sense.definition)
-                    .font(.system(size: 12.5))
+                    .font(.app(size: 12.5))
                     .fixedSize(horizontal: false, vertical: true)
             }
             
             if !sense.example.isEmpty {
                 Text(sense.example)
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             
             if !sense.note.isEmpty {
                 Text(sense.note)
-                    .font(.system(size: 11.5))
+                    .font(.app(size: 11.5))
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -219,16 +225,16 @@ struct UsageBadge: View {
                     .frame(width: 3, height: CGFloat(4 + bar * 2))
             }
             Text(usage.label)
-                .font(.system(size: 10))
+                .font(.app(size: 10))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 2)
         }
         .frame(height: 12, alignment: .bottom)
         .help(entry.frequency > 1
-              ? "Used \(entry.frequency.formatted()) times in 40 million words of modern Khmer text"
-              : "Not found in modern web text; mostly literary or specialist")
+              ? localized(km: "ប្រើប្រាស់ \(entry.frequency.formatted()) ដង ក្នុងអត្ថបទខ្មែរសម័យទំនើប ៤០ លានពាក្យ", en: "Used \(entry.frequency.formatted()) times in 40 million words of modern Khmer text")
+              : localized(km: "មិនឃើញក្នុងអត្ថបទគេហទំព័រសម័យទំនើប ភាគច្រើនជាពាក្យអក្សរសាស្ត្រ ឬបច្ចេកទេស", en: "Not found in modern web text; mostly literary or specialist"))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Usage: \(usage.label)")
+        .accessibilityLabel(localized(km: "ការប្រើប្រាស់៖ \(usage.label)", en: "Usage: \(usage.label)"))
     }
 }
 

@@ -171,7 +171,7 @@ struct KhmerMonthWidgetView: View {
     private var today: CalendarDay { CalendarDay(entry.date) }
 
     var body: some View {
-        let days = KhmerMonth.days(year: today.year, month: today.month)
+        let days = KhmerMonth.days(year: today.year, month: today.month, firstWeekday: 2)  // Monday, as in the app
         let weeks = days.count / 7
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
@@ -184,7 +184,8 @@ struct KhmerMonthWidgetView: View {
             }
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { index in
-                    Text(family == .systemSmall ? KhmerMonth.tinyWeekdayNames[index] : KhmerMonth.weekdayNames[index])
+                    let weekday = KhmerMonth.weekdayOrder(from: 2)[index]
+                    Text(family == .systemSmall ? KhmerMonth.tinyWeekdayNames[weekday] : KhmerMonth.weekdayNames[weekday])
                         .font(.system(size: family == .systemLarge ? 12 : 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

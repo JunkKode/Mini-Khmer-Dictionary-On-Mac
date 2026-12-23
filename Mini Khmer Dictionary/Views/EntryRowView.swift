@@ -22,16 +22,16 @@ struct EntryRowView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(entry.word)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.app(size: 15, weight: .medium))
 
                 if showsRomanization, !entry.roman.isEmpty {
                     Text(entry.roman)
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 } else if !entry.pronunciation.isEmpty {
                     Text(entry.pronunciation)
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
@@ -39,16 +39,16 @@ struct EntryRowView: View {
                 Spacer(minLength: 4)
 
                 if entry.isCompound {
-                    Tag(text: "ផ្សំ", help: "Compound word")
+                    Tag(text: "ផ្សំ", help: localized(km: "ពាក្យផ្សំ", en: "Compound word"))
                 }
                 if !entry.partOfSpeech.isEmpty {
-                    Tag(text: entry.partOfSpeech, help: "Part of speech")
+                    Tag(text: entry.partOfSpeech, help: localized(km: "ថ្នាក់ពាក្យ", en: "Part of speech"))
                 }
             }
 
             if !entry.gloss.isEmpty {
                 Text(entry.gloss)
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -63,9 +63,9 @@ struct EntryRowView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint("Shows the definition below")
+        .accessibilityHint(localized(km: "បង្ហាញនិយមន័យនៅខាងក្រោម", en: "Shows the definition below"))
         .accessibilityAction(.default, onSelect)
-        .accessibilityAction(named: "Copy word", onCopyWord)
+        .accessibilityAction(named: localized(km: "ចម្លងពាក្យ", en: "Copy word"), onCopyWord)
     }
 
     private var background: some View {
@@ -95,7 +95,7 @@ struct Tag: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .medium))
+            .font(.app(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)

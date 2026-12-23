@@ -22,30 +22,30 @@ enum PopoverMode: Hashable, CaseIterable {
     
     var title: String {
         switch self {
-            case .lookUp: "Look Up"
-            case .check: "Check Spelling"
-            case .calculate: "Calculator"
-            case .calendar: "Calendar"
-            case .currency: "Currency"
-            case .number: "Khmer No."
-            case .units: "Gold & Units"
-            case .loan: "Loan"
-            case .date: "Date"
+            case .lookUp: localized("tab.look_up")
+            case .check: localized("tab.check")
+            case .calculate: localized("tab.calculate")
+            case .calendar: localized("tab.calendar")
+            case .currency: localized("tab.currency")
+            case .number: localized("tab.number")
+            case .units: localized("tab.units")
+            case .loan: localized("tab.loan")
+            case .date: localized("tab.date")
         }
     }
     
     /// A shorter title for when the full ones don't fit across the popover.
     var shortTitle: String {
         switch self {
-            case .lookUp: "Look Up"
-            case .check: "Spelling"
-            case .calculate: "Calc"
-            case .calendar: "Calendar"
-            case .currency: "Money"
-            case .number: "Number"
-            case .units: "Gold"
-            case .loan: "Loan"
-            case .date: "Date"
+            case .lookUp: localized("tab.short.look_up")
+            case .check: localized("tab.short.check")
+            case .calculate: localized("tab.short.calculate")
+            case .calendar: localized("tab.short.calendar")
+            case .currency: localized("tab.short.currency")
+            case .number: localized("tab.short.number")
+            case .units: localized("tab.short.units")
+            case .loan: localized("tab.short.loan")
+            case .date: localized("tab.short.date")
         }
     }
     
@@ -92,11 +92,24 @@ struct CopyNotice: Equatable, Identifiable {
 ///
 /// This is an `ObservableObject` rather than `@Observable` because the app
 /// deploys back to macOS 13, and the Observation framework starts at 14.
+/// Which tab the popover shows. On its own so only the tab bar and the
+/// container switching pages watch it.
+@MainActor
+final class PopoverNavigation: ObservableObject {
+    static let shared = PopoverNavigation()
+    @Published var mode: PopoverMode = .check
+    private init() {}
+}
+
 @MainActor
 final class DictionaryModel: ObservableObject {
-    /// Look-up or spell check. Lives here because the key handling in
-    /// `AppDelegate` needs it as much as the view does.
-    @Published var mode: PopoverMode = .check
+    /// The popover's tab. Kept in `PopoverNavigation`, not published here:
+    /// a tab switch would otherwise redraw every view watching the
+    /// dictionary, the word list included, even while it's hidden.
+    var mode: PopoverMode {
+        get { PopoverNavigation.shared.mode }
+        set { PopoverNavigation.shared.mode = newValue }
+    }
     
     /// Text in the search field. The view debounces changes before searching.
     @Published var query: String = ""
@@ -140,6 +153,13 @@ final class DictionaryModel: ObservableObject {
         return entries.first { $0.id == selection }
     }
     
+    private var lastSearchedQuery: String?
+    private var lastSearchedFilter: ListFilter?
+
+    var hasCurrentResults: Bool {
+        !entries.isEmpty && lastSearchedQuery == query && lastSearchedFilter == listFilter
+    }
+
     private let pageSize = 60
     private var store: DictionaryStore?
     private var isPaging = false
@@ -169,6 +189,7 @@ final class DictionaryModel: ObservableObject {
     func search(retrying: Bool = true) async {
         guard let store = openStore() else { return }
         let requested = query
+        let requestedFilter = listFilter
         
         isSearching = true
         defer { isSearching = false }
@@ -179,6 +200,8 @@ final class DictionaryModel: ObservableObject {
                 let page = try await store.entries(forWords: words)
                 guard requested == query else { return }
                 entries = page
+                lastSearchedQuery = requested
+                lastSearchedFilter = requestedFilter
                 isShowingSimilar = false
                 reachedEnd = true
                 if selectedEntry == nil { selection = page.first?.id }
@@ -194,6 +217,8 @@ final class DictionaryModel: ObservableObject {
             }
             guard requested == query else { return }  // a newer keystroke already won
             entries = page
+            lastSearchedQuery = requested
+            lastSearchedFilter = requestedFilter
             isShowingSimilar = similar
             reachedEnd = similar || page.count < pageSize
             selection = page.first?.id
@@ -373,7 +398,7 @@ final class DictionaryModel: ObservableObject {
             element: NSApp as Any,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Copied \(notice.word)",
+                .announcement: "\(localized("common.copied")) \(notice.word)",
                 .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )

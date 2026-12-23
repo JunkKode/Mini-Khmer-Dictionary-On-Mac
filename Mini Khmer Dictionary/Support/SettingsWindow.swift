@@ -20,6 +20,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     init(onCheckForUpdates: @escaping () -> Void = {}) {
         self.onCheckForUpdates = onCheckForUpdates
         super.init()
+        NotificationCenter.default.addObserver(forName: AppLanguage.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.window?.title = localized("window.settings")
+            }
+        }
     }
 
     func show() {
@@ -38,9 +43,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 updater: .shared,
                 onCheckForUpdates: onCheckForUpdates
             )
+            .appLocalized()
         )
         let window = NSWindow(contentViewController: hosting)
-        window.title = "Mini Khmer Dictionary Settings"
+        window.title = localized("window.settings")
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.delegate = self

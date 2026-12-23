@@ -13,8 +13,8 @@ struct CalculationHistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Text("History")
-                    .font(.system(size: 10, weight: .semibold))
+                Text(localized(km: "ប្រវត្តិ", en: "History"))
+                    .font(.app(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
                 Spacer(minLength: 0)
@@ -22,13 +22,13 @@ struct CalculationHistoryView: View {
                     model.clearHistory()
                 } label: {
                     Image(systemName: "trash")
-                        .font(.system(size: 11))
+                        .font(.app(size: 11))
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
                 .disabled(model.history.isEmpty)
-                .help("Clear history")
-                .accessibilityLabel("Clear history")
+                .help(localized(km: "សម្អាតប្រវត្តិ", en: "Clear history"))
+                .accessibilityLabel(localized(km: "សម្អាតប្រវត្តិ", en: "Clear history"))
             }
             .padding(.horizontal, 12)
             .frame(height: 37)  // lines up with the mode bar beside it
@@ -37,11 +37,11 @@ struct CalculationHistoryView: View {
 
             if model.history.isEmpty {
                 EmptyStateView(
-                    title: "No calculations yet",
+                    title: localized(km: "មិនទាន់មានការគណនាទេ", en: "No calculations yet"),
                     systemImage: "clock.arrow.circlepath",
                     message: model.mode == .simple
-                        ? "Press = to keep a result here."
-                        : "Press Return to keep a result here."
+                        ? localized(km: "ចុច = ដើម្បីរក្សាទុកលទ្ធផលនៅទីនេះ។", en: "Press = to keep a result here.")
+                        : localized(km: "ចុច Return ដើម្បីរក្សាទុកលទ្ធផលនៅទីនេះ។", en: "Press Return to keep a result here.")
                 )
             } else {
                 list
@@ -63,12 +63,12 @@ struct CalculationHistoryView: View {
                         .id(record.id)
                         .onTapGesture { model.reuse(record) }
                         .contextMenu {
-                            Button("Use Again") { model.reuse(record) }
+                            Button(localized(km: "ប្រើម្តងទៀត", en: "Use Again")) { model.reuse(record) }
                             Divider()
-                            Button("Copy Result") { model.copyResult(of: record) }
-                            Button("Copy Expression") { model.copyExpression(of: record) }
+                            Button(localized(km: "ចម្លងលទ្ធផល", en: "Copy Result")) { model.copyResult(of: record) }
+                            Button(localized(km: "ចម្លងកន្សោម", en: "Copy Expression")) { model.copyExpression(of: record) }
                             Divider()
-                            Button("Remove") { model.removeFromHistory(record) }
+                            Button(localized(km: "លុបចេញ", en: "Remove")) { model.removeFromHistory(record) }
                         }
                     }
                 }
@@ -94,12 +94,12 @@ private struct HistoryRow: View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.expression)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.app(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text("= " + record.displayResult)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.app(size: 14, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -107,13 +107,13 @@ private struct HistoryRow: View {
             Spacer(minLength: 0)
             Button(action: onCopy) {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .opacity(isHovering ? 1 : 0)
-            .help("Copy result")
-            .accessibilityLabel("Copy result")
+            .help(localized(km: "ចម្លងលទ្ធផល", en: "Copy result"))
+            .accessibilityLabel(localized(km: "ចម្លងលទ្ធផល", en: "Copy result"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -123,9 +123,11 @@ private struct HistoryRow: View {
         )
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
-        .help(record.source == .smart ? "Use again in Smart" : "Use again")
+        .help(record.source == .smart
+              ? localized(km: "ប្រើម្តងទៀតក្នុងមុខងារឆ្លាតវៃ", en: "Use again in Smart")
+              : localized(km: "ប្រើម្តងទៀត", en: "Use again"))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(record.expression) equals \(record.displayResult)")
+        .accessibilityLabel(localized(km: "\(record.expression) ស្មើ \(record.displayResult)", en: "\(record.expression) equals \(record.displayResult)"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

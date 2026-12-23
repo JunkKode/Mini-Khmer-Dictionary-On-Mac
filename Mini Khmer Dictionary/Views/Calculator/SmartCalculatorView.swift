@@ -60,7 +60,7 @@ struct SmartCalculatorView: View {
     @ViewBuilder
     private var placeholder: some View {
         if model.formula.isEmpty {
-            Text("100 + 200 * 3   or   =SUM(1, 2, 3)")
+            Text(localized(km: "100 + 200 * 3   ឬ   =SUM(1, 2, 3)", en: "100 + 200 * 3   or   =SUM(1, 2, 3)"))
                 .font(Font(FormulaEditor.font))
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, 15)
@@ -76,20 +76,20 @@ struct SmartCalculatorView: View {
         HStack(spacing: 8) {
             if let hint = model.signature, let function = model.functions.function(named: hint.functionName) {
                 function.signatureText(activeArgument: hint.argumentIndex)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.app(size: 12, design: .monospaced))
                     .lineLimit(1)
                     .layoutPriority(1)
-                Text(function.summary)
-                    .font(.system(size: 11))
+                Text(function.localizedSummary)
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             } else {
                 Image(systemName: "lightbulb")
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
                     .foregroundStyle(.tertiary)
-                Text("Start with = for spreadsheet formulas · ⇥ completes function names")
-                    .font(.system(size: 11))
+                Text(localized(km: "ចាប់ផ្តើមដោយ = សម្រាប់រូបមន្តតារាង · ⇥ បំពេញឈ្មោះអនុគមន៍", en: "Start with = for spreadsheet formulas · ⇥ completes function names"))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -114,9 +114,9 @@ struct SmartCalculatorView: View {
                 result(value: last.value, expression: last.expression, isStale: true, note: error.message)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    sectionLabel("Result")
+                    sectionLabel(localized(km: "លទ្ធផល", en: "Result"))
                     Text(error.message)
-                        .font(.system(size: 12))
+                        .font(.app(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .padding(16)
@@ -130,22 +130,22 @@ struct SmartCalculatorView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    sectionLabel("Expression")
+                    sectionLabel(localized(km: "កន្សោម", en: "Expression"))
                     if !isStale {
                         Button {
                             model.copyExpression()
                         } label: {
                             Image(systemName: "doc.on.doc")
-                                .font(.system(size: 10))
+                                .font(.app(size: 10))
                         }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                        .help("Copy the expression as the engine understood it")
-                        .accessibilityLabel("Copy expression")
+                        .help(localized(km: "ចម្លងកន្សោម", en: "Copy the expression as the engine understood it"))
+                        .accessibilityLabel(localized(km: "ចម្លងកន្សោម", en: "Copy expression"))
                     }
                 }
                 Text(expression)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.app(size: 13, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .lineLimit(3)
@@ -154,10 +154,10 @@ struct SmartCalculatorView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    sectionLabel("Result")
+                    sectionLabel(localized(km: "លទ្ធផល", en: "Result"))
                     if value.typeName != "number" {
-                        Text(value.typeName)
-                            .font(.system(size: 9, weight: .medium))
+                        Text(value.localizedTypeName)
+                            .font(.app(size: 9, weight: .medium))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -166,7 +166,7 @@ struct SmartCalculatorView: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(FormulaFormatter.display(value))
-                        .font(.system(size: 34, weight: .semibold, design: .rounded))
+                        .font(.app(size: 34, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(isStale ? .tertiary : .primary)
                         .lineLimit(2)
@@ -179,12 +179,12 @@ struct SmartCalculatorView: View {
                             model.copyResult()
                         } label: {
                             Image(systemName: "doc.on.doc")
-                                .font(.system(size: 12))
+                                .font(.app(size: 12))
                         }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                        .help("Copy the result (⌘C)")
-                        .accessibilityLabel("Copy result")
+                        .help(localized(km: "ចម្លងលទ្ធផល (⌘C)", en: "Copy the result (⌘C)"))
+                        .accessibilityLabel(localized(km: "ចម្លងលទ្ធផល", en: "Copy result"))
                     }
                 }
             }
@@ -195,7 +195,7 @@ struct SmartCalculatorView: View {
 
             if let note {
                 Label(note, systemImage: "ellipsis.circle")
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
             }
         }
@@ -206,13 +206,13 @@ struct SmartCalculatorView: View {
 
     private func failure(_ error: FormulaError) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("Result")
+            sectionLabel(localized(km: "លទ្ធផល", en: "Result"))
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(error.code)
-                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                    .font(.app(size: 22, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.red)
                 Text(error.message)
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -223,15 +223,15 @@ struct SmartCalculatorView: View {
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionLabel("Try")
+            sectionLabel(localized(km: "សាកល្បង", en: "Try"))
             ForEach(Self.examples, id: \.self) { example in
                 ExampleRow(text: example) {
                     model.setFormula(example)
                     model.requestFocus()
                 }
             }
-            Text("Results update as you type. Return saves to history; ↑ brings it back.")
-                .font(.system(size: 11))
+            Text(localized(km: "លទ្ធផលធ្វើបច្ចុប្បន្នភាពភ្លាមៗពេលអ្នកវាយ។ Return រក្សាទុកក្នុងប្រវត្តិ; ↑ ទាញមកវិញ។", en: "Results update as you type. Return saves to history; ↑ brings it back."))
+                .font(.app(size: 11))
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
         }
@@ -240,7 +240,7 @@ struct SmartCalculatorView: View {
 
     private func sectionLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.app(size: 10, weight: .semibold))
             .foregroundStyle(.secondary)
             .textCase(.uppercase)
     }
@@ -268,20 +268,20 @@ struct SmartCalculatorView: View {
         HStack(spacing: 6) {
             Menu {
                 ForEach(FormulaFunction.Category.allCases, id: \.self) { category in
-                    Section(category.rawValue) {
+                    Section(category.localizedTitle) {
                         ForEach(model.functions.all.filter { $0.category == category }, id: \.name) { function in
-                            Button("\(function.signature) — \(function.summary)") {
+                            Button("\(function.signature) — \(function.localizedSummary)") {
                                 model.insertFunction(function.name)
                             }
                         }
                     }
                 }
             } label: {
-                Label("Functions", systemImage: "function")
+                Label(localized(km: "អនុគមន៍", en: "Functions"), systemImage: "function")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help("Insert a function")
+            .help(localized(km: "បញ្ចូលអនុគមន៍", en: "Insert a function"))
 
             Divider().frame(height: 14)
 
@@ -290,7 +290,7 @@ struct SmartCalculatorView: View {
                     ForEach(["SUM", "ROUND", "IF", "DISCOUNT", "PERCENTOF", "PERCENTAGE", "AVERAGE", "MAX", "MIN"], id: \.self) { name in
                         Button(name) { model.insertFunction(name) }
                             .buttonStyle(FunctionChipStyle())
-                            .help(model.functions.function(named: name)?.summary ?? name)
+                            .help(model.functions.function(named: name)?.localizedSummary ?? name)
                     }
                 }
                 .padding(.trailing, 16)
@@ -304,7 +304,7 @@ struct SmartCalculatorView: View {
                 }
             }
         }
-        .font(.system(size: 11))
+        .font(.app(size: 11))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
     }
@@ -322,10 +322,10 @@ private struct ExampleRow: View {
         Button(action: action) {
             HStack {
                 Text(text)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.app(size: 12, design: .monospaced))
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.turn.down.left")
-                    .font(.system(size: 9))
+                    .font(.app(size: 9))
                     .foregroundStyle(.tertiary)
                     .opacity(isHovering ? 1 : 0)
             }
@@ -339,14 +339,14 @@ private struct ExampleRow: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("Use this example")
+        .help(localized(km: "ប្រើឧទាហរណ៍នេះ", en: "Use this example"))
     }
 }
 
 private struct FunctionChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .font(.app(size: 10, weight: .medium, design: .monospaced))
             .foregroundStyle(.purple)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
@@ -372,7 +372,7 @@ struct KhmerWordsLine: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(words)
-                .font(.system(size: 13))
+                .font(.app(size: 13))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .truncationMode(.middle)
@@ -381,12 +381,12 @@ struct KhmerWordsLine: View {
                 onCopy(words)
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10))
+                    .font(.app(size: 10))
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Copy in Khmer words")
-            .accessibilityLabel("Copy in Khmer words")
+            .help(localized(km: "ចម្លងជាអក្សរខ្មែរ", en: "Copy in Khmer words"))
+            .accessibilityLabel(localized(km: "ចម្លងជាអក្សរខ្មែរ", en: "Copy in Khmer words"))
         }
     }
 }

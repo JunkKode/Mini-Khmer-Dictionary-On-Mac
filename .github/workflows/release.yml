@@ -11,6 +11,12 @@ permissions:
 jobs:
   release:
     runs-on: macos-latest
+    env:
+      # Set the two SIGNING_CERTIFICATE secrets to sign releases with your
+      # certificate (see README › Releases). Without them the build is
+      # ad-hoc, and macOS forgets the Accessibility permission on every
+      # update, because an ad-hoc signature changes with every build.
+      HAS_SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE_P12 != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +47,32 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             DEVELOPMENT_TEAM=""
 
+      # A throwaway keychain holding the certificate; make_dmg.sh finds it
+      # by the project's team and signs with it.
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING_CERTIFICATE == 'true'
+        env:
+          CERTIFICATE_P12: ${{ secrets.SIGNING_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN" | sed -E 's/"[^"]*"/"<identity>"/'
+
       - name: Package the disk image
         run: Tools/make_dmg.sh "build/Build/Products/Release/Mini Khmer Dictionary.app"
+
+      - name: Remove the signing keychain
+        if: always() && env.HAS_SIGNING_CERTIFICATE == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
       - name: Publish the release
         env:

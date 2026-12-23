@@ -16,9 +16,17 @@ struct CalendarView: View {
     var isStandalone = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selection
-    /// Which way the last month change went, for the slide.
-    @State private var forward = true
+    @State private var timeline: MonthTimeline
+    /// The month whose events are listed: the one showing, once scrolling
+    /// has paused on it.
+    @State private var listed: CalendarPage?
+
+    init(model: CalendarModel, onCopy: @escaping (String) -> Void, isStandalone: Bool = false) {
+        self.model = model
+        self.onCopy = onCopy
+        self.isStandalone = isStandalone
+        _timeline = State(wrappedValue: MonthTimeline(rowHeight: isStandalone ? 62 : 52))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,11 +34,11 @@ struct CalendarView: View {
             Divider()
             HStack(alignment: .top, spacing: 0) {
                 VStack(spacing: 0) {
-                    monthTable(model.monthDays)
+                    monthTable
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
                         .padding(.bottom, 8)
-                    selectedDayBar
+                    bottomBar
                     if !isStandalone {
                         Spacer(minLength: 0)
                     }
@@ -43,7 +51,23 @@ struct CalendarView: View {
 
                 Divider()
 
-                eventList(model.monthEvents)
+                ZStack {
+                    if model.isSuggesting {
+                        LeaveSuggestionList(model: model) { plan in
+                            withAnimation(springy) { model.show(plan) }
+                        }
+                        .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                    } else {
+                        if let page = listed ?? model.page {
+                            eventList(page)
+                                .id(page.id)
+                                .transition(.opacity)
+                        }
+                    }
+                }
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: listed?.id)
+                    .clipped()
+                    .animation(reduceMotion ? nil : LeaveMotion.glide, value: model.isSuggesting)
                     .frame(
                         minWidth: isStandalone ? 270 : nil,
                         maxWidth: isStandalone ? 360 : .infinity,
@@ -51,65 +75,94 @@ struct CalendarView: View {
                     )
             }
         }
+        .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                if model.isPickingMonth {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.closeMonthPicker() }
+                        .accessibilityHidden(true)
+                    MonthPicker(model: model)
+                        .padding(.leading, 10)
+                        .padding(.top, 58)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
+                }
+            }
+            .animation(springy, value: model.isPickingMonth)
+        }
+        .onDisappear { model.closeMonthPicker() }
         .task { await model.refreshIfNeeded() }
+        .task(id: model.page) {
+            if listed != nil { try? await Task.sleep(nanoseconds: 150_000_000) }
+            if !Task.isCancelled { listed = model.page }
+        }
     }
 
     private var springy: Animation? {
         reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.86)
     }
 
-    private func changeMonth(by offset: Int) {
-        forward = offset > 0
-        withAnimation(springy) { model.showMonth(offset: offset) }
+    private var khmerTitle: String {
+        "\(KhmerDateText.months[model.month.month - 1]) \(KhmerDateText.digits(String(model.month.year)))"
+    }
+
+    private var englishTitle: String {
+        "\(KhmerMonth.englishMonth(model.month.month)) \(String(model.month.year))"
     }
 
     // MARK: - Header
 
     private var header: some View {
-        let span = KhmerMonth.lunarSpan(year: model.month.year, month: model.month.month)
-        return HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(KhmerDateText.months[model.month.month - 1])
-                    .font(.system(size: 22, weight: .bold))
-                Text("\(KhmerMonth.englishMonth(model.month.month)) \(String(model.month.year))")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .id("title-\(model.month.year)-\(model.month.month)")
-            .transition(.opacity)
+        HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 10) {
+                Button { model.toggleMonthPicker() } label: {
+                    VStack(alignment: .leading, spacing: -3) {
+                        MorphingTitle(text: localized(km: khmerTitle, en: englishTitle), order: model.monthNumber,
+                                      size: 20, showsChevron: true, height: 36)
+                        MorphingTitle(text: localized(km: englishTitle, en: khmerTitle), order: model.monthNumber,
+                                      size: 11.5, weight: .semibold, color: .secondary, height: 21)
+                    }
+                    .frame(width: 188, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(localized(km: "ជ្រើសរើសខែ ឬឆ្នាំ (⌘J)", en: "Choose a month or year (⌘J)"))
+                .accessibilityLabel(localized(km: khmerTitle, en: englishTitle))
 
-            HStack(spacing: 0) {
-                Button { changeMonth(by: -1) } label: { Image(systemName: "chevron.left").frame(width: 22, height: 22) }
-                    .help("Previous month (Page Up)")
-                Button { changeMonth(by: 1) } label: { Image(systemName: "chevron.right").frame(width: 22, height: 22) }
-                    .help("Next month (Page Down)")
-            }
-            .buttonStyle(.borderless)
+                Spacer(minLength: 0)
 
-            Button("Today") {
-                forward = model.today > model.selected
-                withAnimation(springy) { model.goToToday() }
-            }
-            .controlSize(.small)
-            .disabled(model.selected == model.today)
-            .help("Go to today (Home)")
+                Button(appTitle: localized(km: "ថ្ងៃនេះ", en: "Today"), size: 11) {
+                    withAnimation(springy) { model.goToToday() }
+                }
+                .controlSize(.small)
+                .disabled(model.selected == model.today && model.monthNumber == model.today.monthNumber)
+                .help(localized(km: "ទៅកាន់ថ្ងៃនេះ (⌘T)", en: "Go to today (⌘T)"))
 
-            Spacer(minLength: 6)
-
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(span.months)
-                    .font(.system(size: 13, weight: .medium))
-                Text(span.year)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                Button { model.toggleSuggestions() } label: {
+                    Image(systemName: model.isSuggesting ? "lightbulb.fill" : "lightbulb")
+                        .foregroundStyle(model.isSuggesting ? LeaveMotion.dayOff : Color.secondary)
+                        .frame(width: 22, height: 22)
+                }
+                .buttonStyle(.borderless)
+                .help(localized(km: "ណែនាំថ្ងៃសុំច្បាប់ល្អបំផុត (⌘L)", en: "Best days to take leave (⌘L)"))
+                .accessibilityLabel(localized(km: "ណែនាំថ្ងៃសុំច្បាប់ល្អបំផុត", en: "Best days to take leave"))
             }
-            .lineLimit(1)
+            // As wide as the months under it.
+            .frame(width: 354)
+
+            // The lunar months and year, turning over with the title.
+            VStack(spacing: -4) {
+                MorphingTitle(text: model.page?.lunarMonths ?? "", order: model.monthNumber,
+                              size: 13, weight: .medium, isTrailing: true, height: 26)
+                MorphingTitle(text: model.page?.lunarYear ?? "", order: model.monthNumber,
+                              size: 12, weight: .regular, color: .secondary, isTrailing: true, height: 23)
+            }
+            .frame(maxWidth: .infinity)
 
             syncButton
         }
         .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.vertical, 3)
     }
 
     private var syncButton: some View {
@@ -133,53 +186,42 @@ struct CalendarView: View {
     private var syncHelp: String {
         if let error = model.syncError { return error }
         guard let last = model.lastSync else {
-            return "Fetch Cambodia's official public holidays from Google Calendar to check the calculated ones"
+            return localized(km: "ទាញយកថ្ងៃឈប់សម្រាកផ្លូវការរបស់កម្ពុជាពី Google Calendar ដើម្បីផ្ទៀងផ្ទាត់", en: "Fetch Cambodia's official public holidays from Google Calendar to check the calculated ones")
         }
-        return "Holidays checked against Google Calendar, synced \(last.formatted(date: .abbreviated, time: .shortened)). Click to sync now."
+        let dateText = last.formatted(date: .abbreviated, time: .shortened)
+        return localized(km: "បានផ្ទៀងផ្ទាត់ថ្ងៃឈប់សម្រាកជាមួយ Google Calendar នៅ \(dateText)។ ចុចដើម្បីធ្វើសមកាលកម្មឥឡូវ។", en: "Holidays checked against Google Calendar, synced \(dateText). Click to sync now.")
     }
 
     // MARK: - Grid
 
-    private func monthTable(_ days: [KhmerMonthDay]) -> some View {
-        let weeks = days.count / 7
-        let rowHeight: CGFloat = weeks > 5 ? 50 : 58
-        return VStack(spacing: 0) {
+    private var monthTable: some View {
+        VStack(spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(0..<7, id: \.self) { index in
-                    Text(KhmerMonth.weekdayNames[index])
-                        .font(.system(size: 12, weight: .semibold))
+                ForEach(Array(KhmerMonth.weekdayOrder(from: model.weekStart.rawValue).enumerated()), id: \.element) { index, weekday in
+                    Text(KhmerMonth.weekdayNames[weekday])
+                        .font(.app(size: 12, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .overlay(alignment: .trailing) { if index < 6 { separator(vertical: true) } }
                 }
             }
             .background(Color.primary.opacity(0.05))
+            .contextMenu {
+                Picker(localized(km: "សប្ដាហ៍ចាប់ផ្ដើមថ្ងៃ", en: "Week starts on"), selection: Binding(
+                    get: { model.weekStart },
+                    set: { WeekStart.choose($0) }
+                )) {
+                    ForEach(WeekStart.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+            .help(localized(km: "ចុចស្ដាំដើម្បីជ្រើសថ្ងៃដំបូងនៃសប្ដាហ៍", en: "Right-click to choose the first day of the week"))
             separator(vertical: false)
 
-            ZStack {
-                VStack(spacing: 0) {
-                    ForEach(0..<weeks, id: \.self) { week in
-                        HStack(spacing: 0) {
-                            ForEach(days[(week * 7)..<(week * 7 + 7)]) { square in
-                                cell(square, height: rowHeight)
-                                    .overlay(alignment: .trailing) {
-                                        if square.day != days[week * 7 + 6].day { separator(vertical: true) }
-                                    }
-                            }
-                        }
-                        if week < weeks - 1 { separator(vertical: false) }
-                    }
-                }
-                .id("grid-\(model.month.year)-\(model.month.month)")
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
-                ))
-            }
-            .clipped()
+            MonthList(model: model, timeline: timeline)
+                .frame(minHeight: 295, maxHeight: isStandalone ? .infinity : 295)
         }
         .background(Color.primary.opacity(0.025))
-        .animation(springy, value: model.selected)  // arrow keys glide too
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
     }
@@ -190,111 +232,79 @@ struct CalendarView: View {
             .frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
     }
 
-    private func cell(_ square: KhmerMonthDay, height: CGFloat) -> some View {
-        let isToday = square.day == model.today
-        let isSelected = square.day == model.selected
-        return VStack(spacing: 0) {
-            HStack(spacing: 1) {
-                if square.isHolyDay {
-                    HolyDayIcon(size: 12)
-                }
-                Text("\(square.day.day)")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(color(for: square))
-            }
-            Text(square.lunarLabel)
-                .font(.system(size: 9.5))
-                .foregroundStyle(square.tone == .plain ? Color.secondary : color(for: square))
-                .lineLimit(1)
-            if let note = square.moonNote {
-                Text(note)
-                    .font(.system(size: 8.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .minimumScaleFactor(0.8)
-        .frame(
-            maxWidth: .infinity,
-            minHeight: height,
-            maxHeight: isStandalone ? .infinity : height
-        )
-        .opacity(square.isInMonth ? 1 : 0.35)
-        .background {
-            ZStack {
-                if isToday {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.primary.opacity(0.1))
-                        .padding(2)
-                }
-                if isSelected {
-                    // One highlight that glides to whichever day is picked.
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.accentColor, lineWidth: 2)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor.opacity(0.12)))
-                        .padding(2)
-                        .matchedGeometryEffect(id: "selection", in: selection)
-                }
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if square.day.month != model.month.month { forward = square.day > model.selected }
-            withAnimation(springy) { model.select(square.day) }
-        }
-        .help(square.holidays.map(\.khmerName).joined(separator: "\n"))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private func color(for square: KhmerMonthDay) -> Color {
-        switch square.tone {
-        case .holiday: .red
-        case .observance: .blue
-        case .plain: .primary
-        }
+    private func clearLeave() {
+        withAnimation(springy) { _ = model.clearLeave() }
     }
 
     // MARK: - Selected day
 
-    private var selectedDayBar: some View {
-        let date = model.selected.date()
-        return HStack(spacing: 6) {
-            Text(KhmerDateText.lunarAndSolar(date) ?? KhmerDateText.solar(date))
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            Spacer(minLength: 4)
-            Button {
-                onCopy(KhmerDateText.lunarAndSolar(date) ?? KhmerDateText.solar(date))
-            } label: {
-                Image(systemName: "doc.on.doc").font(.system(size: 11))
+    /// The picked day, or the leave being planned. The same height either
+    /// way, so the grid above never moves.
+    private var bottomBar: some View {
+        ZStack {
+            if let plan = model.leave {
+                LeaveSummaryBar(plan: plan, reasons: model.leaveReasons, onCopy: onCopy, onClear: clearLeave)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            } else {
+                selectedDayBar
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .help("Copy the date in both calendars")
         }
+        .frame(maxWidth: .infinity)
+        // Khmer marks reach above the line: room for them before the cut.
+        .padding(.top, 5)
+        .frame(height: 86, alignment: .top)
+        .clipped()
+        .animation(reduceMotion ? nil : LeaveMotion.glide, value: model.leave == nil)
+        .movesAsOne()
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
     }
 
+    private var selectedDayBar: some View {
+        let date = model.selected.date()
+        return HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(KhmerDateText.lunarAndSolar(date) ?? KhmerDateText.solar(date))
+                    .font(.app(size: 12, weight: .medium))
+                    .lineLimit(2)
+                    .lineSpacing(5)
+                    .minimumScaleFactor(0.8)
+                    .textSelection(.enabled)
+                Text(localized(km: "អូសលើថ្ងៃដើម្បីគណនាថ្ងៃឈប់សម្រាក", en: "Drag across days to plan leave"))
+                    .font(.app(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button {
+                onCopy(KhmerDateText.lunarAndSolar(date) ?? KhmerDateText.solar(date))
+            } label: {
+                Image(systemName: "doc.on.doc").font(.app(size: 11))
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help(localized(km: "ចម្លងកាលបរិច្ឆេទទាំងពីរប្រតិទិន", en: "Copy the date in both calendars"))
+        }
+    }
+
     // MARK: - Events
 
-    private func eventList(_ events: [KhmerMonthDay]) -> some View {
-        ScrollViewReader { proxy in
+    private func eventList(_ page: CalendarPage) -> some View {
+        let events = KhmerMonth.events(in: page.days)
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
-                        Text("ព្រឹត្តិការណ៍")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("Events in \(KhmerMonth.englishMonth(model.month.month))")
-                            .font(.system(size: 11))
+                        Text(localized(km: "ព្រឹត្តិការណ៍", en: "Events"))
+                            .font(.app(size: 13, weight: .semibold))
+                        Text(localized(km: "ខែ\(KhmerDateText.months[page.month - 1])", en: "in \(KhmerMonth.englishMonth(page.month))"))
+                            .font(.app(size: 11))
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                         if !events.isEmpty {
                             Text("\(events.reduce(0) { $0 + $1.holidays.count })")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.app(size: 10, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 1)
                                 .background(Capsule().fill(Color.primary.opacity(0.08)))
@@ -302,8 +312,8 @@ struct CalendarView: View {
                     }
                     .padding(.bottom, 2)
                     if events.isEmpty {
-                        Text("No holidays or observances this month.")
-                            .font(.system(size: 12))
+                        Text(localized(km: "គ្មានថ្ងៃឈប់សម្រាក ឬថ្ងៃប្រារព្ធពិធីក្នុងខែនេះទេ។", en: "No holidays or observances this month."))
+                            .font(.app(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 6)
                     }
@@ -315,6 +325,9 @@ struct CalendarView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+            }
+            .onAppear {
+                if events.contains(where: { $0.day == model.selected }) { proxy.scrollTo(model.selected, anchor: .top) }
             }
             .onChange(of: model.selected) { day in
                 guard events.contains(where: { $0.day == day }) else { return }
@@ -329,6 +342,11 @@ struct CalendarView: View {
 struct HolyDayIcon: View {
     var size: CGFloat = 12
 
+    /// The same, for drawing on a canvas.
+    static var drawing: Image {
+        NSImage(named: "buddhist").map { Image(nsImage: $0).interpolation(.high) } ?? Image(systemName: "figure.mind.and.body")
+    }
+
     var body: some View {
         if let image = NSImage(named: "buddhist") {
             // Taller than wide: keep its shape at the text's height.
@@ -339,7 +357,7 @@ struct HolyDayIcon: View {
                 .frame(height: size * 1.25)
         } else {
             Image(systemName: "figure.mind.and.body")
-                .font(.system(size: size * 0.9, weight: .semibold))
+                .font(.app(size: size * 0.9, weight: .semibold))
                 .foregroundStyle(.orange)
         }
     }
@@ -355,10 +373,10 @@ private struct EventDayRow: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(spacing: 0) {
                 Text(KhmerMonth.weekdayNames[KhmerDateText.calendar.component(.weekday, from: square.day.date()) - 1])
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                 Text("\(square.day.day)")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .font(.app(size: 18, weight: .semibold, design: .rounded))
             }
             .frame(width: 32)
 
@@ -383,12 +401,12 @@ private struct EventCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 // The Khmer name already says which day: (ថ្ងៃទី១).
                 Text("\(holiday.khmerName) (\(holiday.name.replacingOccurrences(of: #" \(Day \d\)"#, with: "", options: .regularExpression)))")
-                    .font(.system(size: 12))
+                    .font(.app(size: 12))
                     .foregroundStyle(color)
                     .fixedSize(horizontal: false, vertical: true)
                 if let note = holiday.note {
                     Label(note, systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 10))
+                        .font(.app(size: 10))
                         .foregroundStyle(.orange)
                 }
             }
@@ -410,12 +428,12 @@ private struct EventCard: View {
 
     private var sourceBadge: some View {
         let (icon, color, help): (String, Color, String) = switch holiday.source {
-        case .both: ("checkmark.seal.fill", .green, "The Khmer calendar and Google's official list agree on this day")
-        case .google: ("globe", .blue, "Only in Google's official list, e.g. a special day off")
-        case .calculated: ("function", .secondary, "Worked out from the Khmer calendar and the law")
+        case .both: ("checkmark.seal.fill", .green, localized(km: "ប្រតិទិនខ្មែរ និងបញ្ជីផ្លូវការរបស់ Google ត្រូវគ្នាលើថ្ងៃនេះ", en: "The Khmer calendar and Google's official list agree on this day"))
+        case .google: ("globe", .blue, localized(km: "មានតែក្នុងបញ្ជីផ្លូវការរបស់ Google ឧ. ថ្ងៃឈប់សម្រាកពិសេស", en: "Only in Google's official list, e.g. a special day off"))
+        case .calculated: ("function", .secondary, localized(km: "គណនាពីប្រតិទិនខ្មែរ និងច្បាប់", en: "Worked out from the Khmer calendar and the law"))
         }
         return Image(systemName: icon)
-            .font(.system(size: 11))
+            .font(.app(size: 11))
             .foregroundStyle(color)
             .help(help)
     }

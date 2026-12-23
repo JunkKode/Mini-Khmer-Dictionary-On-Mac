@@ -64,8 +64,10 @@ closes it. Type to search.
 
 - **Pin** (⌘P) keeps an item at the top of the list.
 - **Favorite** (⌘S) keeps an item in the Favorites list.
-- Pinned and favorite items are never removed by **Clear All**, nor when the
-  history passes its 60 other items. ⌘⌫ deletes the highlighted item.
+- The history keeps 60 items by default; choose how many (10 to 1,000) in
+  Settings › **Keep up to**. Older ones are deleted automatically, with
+  their saved images and formatting, to save space. Pinned and favorite
+  items are never removed that way, nor by **Clear All**. ⌘⌫ deletes the highlighted item.
 - **Keep open** leaves the popup on screen after pasting, so you can paste
   several items in a row: click one, click in your document, click the next.
   Open it this way with **⇧⌘X**, or switch it with the pin button at the top
@@ -81,10 +83,36 @@ system-wide, so apps that use it (often "paste as plain text") won't get it
 while Mini Khmer Dictionary is running; pick other keys in Settings if
 that gets in the way.
 
+### Color picker
+
+Press **⇧⌘C** anywhere for a magnifier that follows the pointer, with the
+color's hex code under it as you hover. Click any pixel (or press ⏎) and its
+color is copied as a code such as `#1E90FF`; the arrow keys move one pixel
+at a time (⇧ for ten), and Escape cancels.
+
+Showing the code while hovering needs the **Screen Recording** permission:
+macOS asks the first time you press ⇧⌘C, then wants the app reopened. The
+magnifier only reads the few pixels around the pointer, and nothing is saved
+except the color you click. Without the permission, ⇧⌘C uses macOS's own
+magnifier instead, which shows the code only after the click. The color lands in the clipboard history
+with a swatch, as does any color code you copy yourself (`#RGB`, `#RRGGBB`,
+`#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`). Under each color, **HEX**,
+**RGB** and **UIColor** paste it written that way (also in its right-click
+menu):
+
+- HEX: `#1E90FF`
+- RGB: `rgb(30, 144, 255)`
+- UIColor: `UIColor(red: 0.118, green: 0.565, blue: 1.000, alpha: 1.0)`
+
+⇧⌘C copies HEX unless Settings › **Copy colors as** says otherwise. It's also in the menu bar icon's
+right-click menu. ⇧⌘C is taken system-wide like ⇧⌘V, so apps that use it
+(such as a browser's "inspect element") won't get it; pick other keys in
+Settings if that gets in the way.
+
 ### Settings
 
 **Settings…** (⌘, in the popover, the menu bar icon's right-click menu, or the
-gear in the clipboard popup) changes the four shortcuts: click one and press the
+gear in the clipboard popup) changes the five shortcuts: click one and press the
 new keys. A shortcut needs ⌘, ⌥ or ⌃ (or a function key), can't be one every
 app uses such as ⌘C, and is refused if another app already holds it. Each
 can also be turned off or reset. Settings also switches clipboard history on
@@ -92,6 +120,22 @@ or off and clears it. Shortcuts
 are in `Support/Hotkeys.swift`.
 
 ### Calendar and holidays
+
+The months follow one another in one list, each under its name: scroll through
+them and the title turns into the next month's, letter by letter. Click the
+title (or press ⌘J) to choose any month or year. ⌘↑ and ⌘↓ (or Page Up/Down)
+change month, ⌥⌘↑ and ⌥⌘↓ the year, and ⌘T comes back to today.
+
+Drag across days in the Calendar to plan leave: it adds the weekends and
+public holidays that touch them and shows the whole break (3 days of leave
+can give 9 off). The dark days are the ones to ask leave for; yellow ones are
+off already. Drag the picked days to try them elsewhere, use ⇧ and the
+arrow keys from the keyboard (a drag held at the top or bottom edge scrolls on
+into the next month), and press Esc to clear. **⌘L** (or the light bulb)
+lists, month by month, the breaks worth taking leave for in the coming year,
+for exactly as many days of leave as you choose; click one to see it on
+the calendar and which weekends and holidays make it that long. Weeks start on
+Monday; Settings, or a right-click on the weekday names, changes that to Sunday.
 
 The Khmer lunar calendar (`Shared/KhmerLunarCalendar.swift`) is the
 traditional calculation, as in the open-source momentkh; it works offline for
@@ -117,6 +161,15 @@ Buddhist holy days (ថ្ងៃសីល) are marked with the `buddhist` image 
 images, so it has its own small copy in `KhmerCalendarWidget/Assets.xcassets`;
 replace both if you change it. Without the image, a meditating figure is
 shown.
+
+### Khmer font
+
+Khmer in the app is set in **Khmer Digital**, the Ministry of Post and
+Telecommunications' typeface, from `Mini Khmer Dictionary/Resources/Fonts`
+(SIL Open Font License, in `OFL.txt` beside it); Latin stays in the system
+font. Use `.app(size:weight:)` from `Support/AppFont.swift` in place of
+`.system(size:weight:)`. Menus and segmented controls are drawn by macOS in its
+own Khmer font.
 
 ### Currency flags
 
@@ -234,3 +287,39 @@ definitions.
 
 `.github/workflows/build.yml` regenerates the database and builds the app
 unsigned on every push, uploading the result as a workflow artifact.
+
+### Signing releases (keeps the Accessibility permission across updates)
+
+Pasting from the clipboard history, ⌥Space and ⌥⇧Space press keys for you,
+which needs the Accessibility permission. macOS ties that permission to the
+app's signature. An ad-hoc signature is a hash of one build, so with ad-hoc
+releases every update looks like a new app: the switch in System Settings
+still shows on, but no longer applies, and clicking a clipboard item only
+copies it. A certificate signature stays the same from build to build.
+
+`build_dmg.sh` signs with your team's certificate (Developer ID if you have
+one, else Apple Development) whenever it's in your keychain, and falls back to
+ad-hoc with a warning. For releases from `.github/workflows/release.yml`,
+give the workflow the certificate:
+
+1. In Keychain Access › My Certificates, right-click your **Apple
+   Development** (or **Developer ID Application**) certificate for the
+   project's team, choose **Export**, and save it as a `.p12` with a password.
+2. In the repository's Settings › Secrets and variables › Actions, add
+   `SIGNING_CERTIFICATE_P12` with the output of `base64 -i certificate.p12`,
+   and `SIGNING_CERTIFICATE_PASSWORD` with the password. Then delete the
+   `.p12` file.
+
+Anyone who can change the repository's workflows can sign code with that
+certificate, so keep the repository's write access to people you trust.
+
+The first update signed this way is the last one that needs the permission
+again: remove Mini Khmer Dictionary from Privacy & Security › Accessibility
+with −, or reset both permissions it may hold (pressing keys is `PostEvent`;
+System Settings shows it under Accessibility):
+
+```bash
+tccutil reset PostEvent com.kuong.Mini-Khmer-Dictionary; tccutil reset Accessibility com.kuong.Mini-Khmer-Dictionary
+```
+
+then quit and reopen the app, and allow it when it asks.

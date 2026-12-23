@@ -14,15 +14,15 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 7) {
             Image(systemName: systemImage)
-                .font(.system(size: 24))
+                .font(.app(size: 24))
                 .foregroundStyle(.tertiary)
 
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.app(size: 13, weight: .medium))
 
             if let message {
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(.app(size: 11))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

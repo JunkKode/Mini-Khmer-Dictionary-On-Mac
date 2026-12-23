@@ -699,5 +699,49 @@ check(square(9).tone == .holiday && square(23).tone == .holiday && square(26).to
 check(KhmerMonth.lunarSpan(year: 2026, month: 11).months == "អស្សុជ - កត្ដិក ឆ្នាំមមី", "lunar span")
 check(KhmerMonth.events(in: november).map { $0.day.day } == [9, 23, 24, 25], "the month's events")
 
+// MARK: - Planning leave
+
+let on = { (y: Int, m: Int, d: Int) in CalendarDay(year: y, month: m, day: d) }
+// Monday and Tuesday are holidays: Wednesday to Friday off makes nine days.
+let twoHolidays = [on(2026, 8, 10): ["Special Day Off"], on(2026, 8, 11): ["Special Day Off"]]
+let nine = LeavePlan(anchor: on(2026, 8, 12), to: on(2026, 8, 14), google: twoHolidays)
+check(nine.leaveDays == 3 && nine.total == 9, "3 days of leave give 9 off: \(nine)")
+check(nine.start == on(2026, 8, 8) && nine.end == on(2026, 8, 16), "Saturday to Sunday")
+// Peace Day (Tuesday) is inside; New Year's Day (Friday) follows.
+let yearEnd = LeavePlan(anchor: on(2026, 12, 31), to: on(2026, 12, 28))
+check(yearEnd.leaveDays == 3 && yearEnd.total == 9 && yearEnd.end == on(2027, 1, 3), "across the year: \(yearEnd)")
+check(yearEnd.first == on(2026, 12, 28) && yearEnd.anchor == on(2026, 12, 31), "picked backwards")
+let midweek = LeavePlan(anchor: on(2026, 8, 19), to: on(2026, 8, 19))
+check(midweek.leaveDays == 1 && midweek.total == 1, "a day on its own")
+let weekend = LeavePlan(anchor: on(2026, 8, 22), to: on(2026, 8, 23))
+check(weekend.leaveDays == 0 && weekend.total == 2, "a weekend needs no leave")
+let meakBochea = KhmerHolidays.calculated(year: 2026).first { $0.value.contains { $0.key == "meakBochea" } }!.key
+check(!LeavePlan.isDayOff(meakBochea), "observances are working days: \(meakBochea)")
+check(midweek.moved(by: 2) == LeavePlan(anchor: on(2026, 8, 21), to: on(2026, 8, 21)) && midweek.moved(by: 2).total == 3, "moved to Friday")
+
+// Suggestions, from 23 December 2026 with the calculated holidays.
+let from = on(2026, 12, 23)
+for count in [1, 2, 3, 4, 5, 6, 7, 10] {
+    let best = LeaveSuggestions.best(for: count, from: from)
+    check(!best.isEmpty && best.allSatisfy { $0.leaveDays == count && $0.start >= from }, "exactly \(count) leave days, all ahead")
+    check(zip(best, best.dropFirst()).allSatisfy { $0.end < $1.start }, "soonest first, no overlaps")
+}
+let three = LeaveSuggestions.best(for: 3, from: from)
+check(three.contains { $0.start == on(2026, 12, 26) && $0.total == 9 }, "finds the year-end break")
+check(LeaveSuggestions.best(for: 3, from: from, horizon: 2).isEmpty, "too short to look in")
+
+// Why: Sat-Sun, Monday off, Peace Day, Wed-Thu off, New Year, Sat-Sun.
+let why = LeaveReason.reasons(for: yearEnd)
+check(why.map(\.count) == [2, 1, 1, 2, 1, 2] && why.map(\.count).reduce(0, +) == yearEnd.total, "every day has a reason")
+check(why.filter { $0.kind == .leave }.map(\.count).reduce(0, +) == yearEnd.leaveDays, "leave days match")
+let festival = LeaveReason.reasons(for: LeavePlan(anchor: on(2027, 4, 12), to: on(2027, 4, 13)))
+check(festival.contains { if case .holiday(let holiday) = $0.kind { holiday.key == "khmerNewYear" && $0.count == 3 } else { false } }, "a festival's days are one reason: \(festival)")
+
+// Weeks starting on Monday.
+let mondays = KhmerMonth.days(year: 2026, month: 11, firstWeekday: 2)
+check(mondays.first?.day == on(2026, 10, 26) && mondays.count == 42, "November 2026 from Monday 26 October")
+check(KhmerMonth.days(year: 2027, month: 2, firstWeekday: 2).count == 28, "four weeks exactly")
+check(KhmerMonth.weekdayOrder(from: 2) == [1, 2, 3, 4, 5, 6, 0], "Monday to Sunday")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
