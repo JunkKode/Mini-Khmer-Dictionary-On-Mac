@@ -18,7 +18,7 @@ struct PopoverRootView: View {
     /// Tabs are mounted on first visit and kept alive so switching back is instant.
     @State private var mountedModes: Set<PopoverMode> = []
     
-    static let size = CGSize(width: 620, height: 540)
+    static let size = CGSize(width: 620, height: 597)
     
     var body: some View {
         VStack(spacing: 0) {

@@ -146,7 +146,7 @@ final class MonthTimeline: ObservableObject {
         guard start.rawValue != layout.firstWeekday else { return }
         layout = MonthLayout(around: month, rowHeight: layout.rowHeight, firstWeekday: start.rawValue)
         // The list takes its new height first.
-        DispatchQueue.main.async { self.move(to: self.layout.gridTop(of: month), glides: false) }
+        DispatchQueue.main.async { self.move(to: self.layout.top(of: month), glides: false) }
     }
 
     // MARK: - Going to a month
@@ -159,12 +159,12 @@ final class MonthTimeline: ObservableObject {
                 self.layout = MonthLayout(around: month, rowHeight: self.layout.rowHeight, firstWeekday: self.layout.firstWeekday)
                 self.visible = month..<(month + 2)
                 // The list takes its new height first.
-                DispatchQueue.main.async { self.move(to: self.layout.gridTop(of: month), glides: false) }
+                DispatchQueue.main.async { self.move(to: self.layout.top(of: month), glides: false) }
             }
             return
         }
         let start = rowTop(of: request.first), end = rowTop(of: request.last) + layout.rowHeight
-        var goal = request.wholeMonth ? layout.gridTop(of: month) : target ?? offset
+        var goal = request.wholeMonth ? layout.top(of: month) : target ?? offset
         if end > goal + height { goal = end - height }
         if start < goal { goal = start }
         move(to: goal, glides: request.glides)

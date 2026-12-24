@@ -54,8 +54,8 @@ final class CalendarWindowController: NSObject, NSWindowDelegate {
         window.title = localized("window.calendar")
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.collectionBehavior.insert(.fullScreenPrimary)
-        window.setContentSize(NSSize(width: 820, height: 580))
-        window.contentMinSize = NSSize(width: 660, height: 500)
+        window.setContentSize(NSSize(width: 820, height: 616))
+        window.contentMinSize = NSSize(width: 660, height: 556)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()

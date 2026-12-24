@@ -219,7 +219,9 @@ struct CalendarView: View {
             separator(vertical: false)
 
             MonthList(model: model, timeline: timeline)
-                .frame(minHeight: 295, maxHeight: isStandalone ? .infinity : 295)
+                // A month's name (34), six rows of 52 and a little air, so any
+                // month shows whole.
+                .frame(minHeight: 352, maxHeight: isStandalone ? .infinity : 352)
         }
         .background(Color.primary.opacity(0.025))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
