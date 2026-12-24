@@ -264,17 +264,21 @@ struct CalendarView: View {
     private var selectedDayBar: some View {
         let date = model.selected.date()
         return HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(KhmerDateText.lunarAndSolar(date) ?? KhmerDateText.solar(date))
-                    .font(.app(size: 12, weight: .medium))
-                    .lineLimit(2)
-                    .lineSpacing(5)
-                    .minimumScaleFactor(0.8)
-                    .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 0) {
+                // The lunar date, then the solar one, each with its own line
+                // so their words keep their places from day to day.
+                let order = Int((date.timeIntervalSinceReferenceDate / 86_400).rounded())
+                if let lunar = KhmerLunarCalendar.date(for: date) {
+                    MorphingTitle(text: "ថ្ងៃ \(lunar.fullText)", order: order, size: 12, weight: .medium, byWord: true, height: 23)
+                    MorphingTitle(text: "ត្រូវនឹង \(KhmerDateText.solar(date))", order: order, size: 12, weight: .medium, byWord: true, height: 23)
+                } else {
+                    MorphingTitle(text: KhmerDateText.solar(date), order: order, size: 12, weight: .medium, byWord: true, height: 23)
+                }
                 Text(localized(km: "អូសលើថ្ងៃដើម្បីគណនាថ្ងៃឈប់សម្រាក", en: "Drag across days to plan leave"))
                     .font(.app(size: 10.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .padding(.top, 3)
             }
             Spacer(minLength: 4)
             Button {

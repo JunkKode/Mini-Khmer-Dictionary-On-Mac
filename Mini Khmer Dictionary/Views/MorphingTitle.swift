@@ -9,7 +9,8 @@ import SwiftUI
 /// A title that turns into the next one letter by letter: letters both have
 /// slide to their new places, the others roll out one way as new ones follow
 /// them in, from left to right. Khmer goes by each letter and sign as drawn,
-/// so មេសា hands its ស and ា over to ឧសភា.
+/// so មេសា hands its ស and ា over to ឧសភា, and the ម and ក of មករា change
+/// places in កុម្ភៈ.
 struct MorphingTitle: View {
     let text: String
     /// Rises with later titles, which come in from below; earlier ones come
@@ -21,6 +22,9 @@ struct MorphingTitle: View {
     var showsChevron = false
     /// Whether letters are placed from the right edge.
     var isTrailing = false
+    /// Whether letters stay within their word, for a line that always has the
+    /// same words in the same places, such as a date.
+    var byWord = false
     let height: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,12 +46,12 @@ struct MorphingTitle: View {
         .frame(height: height)
         .onAppear {
             shownOrder = order
-            morph.show(text, font: font, chevron: showsChevron, fromEnd: isTrailing, travel: 0, animated: false)
+            morph.show(text, font: font, chevron: showsChevron, fromEnd: isTrailing, byWord: byWord, travel: 0, animated: false)
         }
         .onChange(of: Title(text: text, order: order)) { title in
             let travel = height * 0.62 * (title.order < shownOrder ? -1 : 1)
             shownOrder = title.order
-            morph.show(title.text, font: font, chevron: showsChevron, fromEnd: isTrailing, travel: reduceMotion ? 0 : travel, animated: !reduceMotion)
+            morph.show(title.text, font: font, chevron: showsChevron, fromEnd: isTrailing, byWord: byWord, travel: reduceMotion ? 0 : travel, animated: !reduceMotion)
             isMoving = true
         }
         .accessibilityElement(children: .ignore)
@@ -169,12 +173,12 @@ private final class TitleMorph {
     private var isResting = true
     private var last: Date?
 
-    func show(_ text: String, font: NSFont, chevron: Bool, fromEnd: Bool, travel: CGFloat, animated: Bool) {
+    func show(_ text: String, font: NSFont, chevron: Bool, fromEnd: Bool, byWord: Bool = false, travel: CGFloat, animated: Bool) {
         let width = (text as NSString).size(withAttributes: [.font: font]).width
         let start = fromEnd ? -width : 0
         let isKhmer = text.unicodeScalars.contains { (0x1780...0x17FF).contains($0.value) }
         line = isKhmer ? (text, start) : nil
-        var pieces = isKhmer ? KhmerLetters.pieces(of: text, font: font) : Self.pieces(of: text, font: font)
+        var pieces = isKhmer ? KhmerLetters.pieces(of: text, font: font, byWord: byWord) : Self.pieces(of: text, font: font)
         for index in pieces.indices { pieces[index].x += start }
         if chevron {
             pieces.append(Piece(text: Self.chevron, x: start + width + font.pointSize * 0.35, cluster: pieces.count))
@@ -187,9 +191,12 @@ private final class TitleMorph {
         }
 
         let staying = glyphs.filter { !$0.isLeaving }
-        let pairs = Self.shared(staying.map(\.text), pieces.map(\.text))
+        var pairs = Self.shared(staying.map(\.text), pieces.map(\.text))
+        if isKhmer { pairs += Self.swapped(staying, pieces, besides: pairs) }
         var next: [Glyph] = []
         isResting = false
+        // A long line sweeps across in the time a short one takes.
+        let pause = min(0.018, 0.25 / Double(max(staying.count, pieces.count, 1)))
         var stagger = 0.0
         for (index, glyph) in staying.enumerated() where !pairs.contains(where: { $0.old == index }) {
             var glyph = glyph
@@ -197,7 +204,7 @@ private final class TitleMorph {
             glyph.travel = abs(travel)
             glyph.y.target = -travel
             glyph.delay = stagger
-            stagger += 0.018
+            stagger += pause
             next.append(glyph)
         }
         stagger = 0
@@ -209,7 +216,7 @@ private final class TitleMorph {
                 glyph.letter = piece.letter
                 next.append(glyph)
             } else {
-                if let cluster, cluster != piece.cluster { stagger += 0.018 }
+                if let cluster, cluster != piece.cluster { stagger += pause }
                 cluster = piece.cluster
                 var glyph = Self.glyph(piece)
                 glyph.y = Glide(value: travel, target: 0)
@@ -270,13 +277,29 @@ private final class TitleMorph {
         }
         return pairs
     }
+
+    /// Khmer letters both titles have but in another order, each with the
+    /// nearest one like it.
+    private static func swapped(_ old: [Glyph], _ new: [Piece], besides pairs: [(old: Int, new: Int)]) -> [(old: Int, new: Int)] {
+        var left = Set(old.indices.filter { index in old[index].letter != nil && !pairs.contains { $0.old == index } })
+        var found: [(old: Int, new: Int)] = []
+        for (index, piece) in new.enumerated() where piece.letter != nil && !pairs.contains(where: { $0.new == index }) {
+            let same = left.filter { old[$0].text == piece.text }
+            guard let nearest = same.min(by: { abs(old[$0].x.value - piece.x) < abs(old[$1].x.value - piece.x) }) else { continue }
+            left.remove(nearest)
+            found.append((nearest, index))
+        }
+        return found
+    }
 }
 
 /// Khmer text as the separate letters and signs it is drawn with.
 @MainActor
 private enum KhmerLetters {
-    static func pieces(of text: String, font: NSFont) -> [TitleMorph.Piece] {
+    static func pieces(of text: String, font: NSFont, byWord: Bool = false) -> [TitleMorph.Piece] {
         let clusters = clusters(of: text)
+        var words: [Int] = []
+        for cluster in clusters { words.append((words.last ?? 0) + (cluster.text == " " ? 1 : 0)) }
         var pieces: [TitleMorph.Piece] = []
         for run in runs(of: text, font: font) {
             let name = CTFontCopyPostScriptName(run.font) as String
@@ -285,7 +308,7 @@ private enum KhmerLetters {
                 let cluster = clusters.lastIndex { $0.start <= index } ?? 0
                 func add(_ glyph: CGGlyph, x: CGFloat) {
                     guard CTFontCreatePathForGlyph(run.font, glyph, nil)?.isEmpty == false else { return }
-                    pieces.append(TitleMorph.Piece(text: "\(name) \(glyph)", x: x, letter: .init(glyph: glyph, font: run.font, rise: position.y), cluster: cluster))
+                    pieces.append(TitleMorph.Piece(text: byWord ? "\(words[cluster]) \(name) \(glyph)" : "\(name) \(glyph)", x: x, letter: .init(glyph: glyph, font: run.font, rise: position.y), cluster: cluster))
                 }
                 if let sign, let base = joined(in: clusters[cluster].text, font: run.font, sign: sign)[glyph] {
                     add(base, x: position.x)
